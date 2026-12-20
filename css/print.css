@@ -1,1 +1,82 @@
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
 
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 12pt;
+    line-height: 1.5;
+  }
+
+  .no-print,
+  button,
+  .topbar,
+  .toolbar,
+  .tharav-actions,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .container {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #printPreamble {
+    border-bottom: 1.5px solid #000;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    font-weight: 500;
+  }
+
+  .tharav-box {
+    border: 1.5px solid #000 !important;
+    border-radius: 4px !important;
+    padding: 12px 14px !important;
+    margin-bottom: 12px !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .tharav-box.sub-tharav {
+    margin-left: 20px !important;
+    border-left: 4px solid #000 !important;
+  }
+
+  .cancelled-stamp {
+    border: 2px solid #000 !important;
+    color: #000 !important;
+    background: transparent !important;
+    font-size: 16pt !important;
+  }
+
+  .signature-grid {
+    display: flex !important;
+    justify-content: space-between;
+    margin-top: 48px;
+    page-break-inside: avoid;
+  }
+
+  .signature-grid > div {
+    width: 42%;
+    text-align: center;
+  }
+
+  .sig-line {
+    border-top: 1px solid #000;
+    margin-bottom: 6px;
+  }
+}
+
+.print-only {
+  display: none;
+}
