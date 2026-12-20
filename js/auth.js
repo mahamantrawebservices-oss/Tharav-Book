@@ -89,12 +89,19 @@ forms.login.addEventListener("submit", async (e) => {
 // Registration Request
 forms.register.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const district = document.getElementById("regDistrict").value;
+ const district = document.getElementById("regDistrict").value;
   const taluka = document.getElementById("regTaluka").value;
-  const name = document.getElementById("regPanchayat").value;
+  const selGp = document.getElementById("regPanchayat").value;
+  const customGp = document.getElementById("regPanchayatCustom")?.value.trim();
+  const name = selGp === "__OTHER__" ? customGp : selGp;
+
   const lgdCode = document.getElementById("regLgd").value.trim();
   const email = document.getElementById("regEmail").value.trim();
 
+if (!name) {
+    return showAuthMessage("કૃપા કરીને ગ્રામ પંચાયત પસંદ કરો અથવા નામ લખો.", "error");
+  }
+  
   try {
     const existing = await getDoc(doc(db, "panchayats", lgdCode));
     if (existing.exists()) {
