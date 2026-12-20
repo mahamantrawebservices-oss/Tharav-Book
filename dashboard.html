@@ -1,1 +1,364 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ઠરાવ બુક — ડેશબોર્ડ</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/print.css" media="print" />
+  <style>
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .topbar-left { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .topbar-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .sabha-tabs { display: flex; gap: 6px; }
+    .sabha-tab.active { background: var(--primary); color: #fff; }
+    .container { max-width: 1120px; margin: 18px auto; padding: 0 16px 40px; }
+    .toolbar {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .toolbar-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .empty-state {
+      background: #fff;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      margin: 20px 0;
+    }
+    .meeting-banner {
+      background: #fff;
+      border-left: 5px solid var(--primary);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-open { background: #dcfce7; color: #166534; }
+    .badge-closed { background: #fee2e2; color: #991b1b; }
+    .tharav-box {
+      background: #fff;
+      border: 1px solid #9ca3af;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+    .tharav-box.sub-tharav {
+      margin-left: 28px;
+      border-left: 4px solid #2563eb;
+      background: #f8fafc;
+    }
+    .tharav-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .tharav-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .vote-for { color: #15803d; font-weight: 700; }
+    .vote-against { color: #b91c1c; font-weight: 700; }
+    .cancelled-overlay {
+      position: relative;
+      overflow: hidden;
+    }
+    .cancelled-overlay::before,
+    .cancelled-overlay::after {
+      content: "";
+      position: absolute;
+      left: -10%;
+      right: -10%;
+      top: 50%;
+      height: 3px;
+      background: rgba(185, 28, 28, 0.72);
+      pointer-events: none;
+    }
+    .cancelled-overlay::before { transform: rotate(16deg); }
+    .cancelled-overlay::after { transform: rotate(-16deg); }
+    .cancelled-stamp {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border: 2px solid #b91c1c;
+      color: #b91c1c;
+      background: rgba(254, 242, 242, 0.92);
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+      border-radius: 6px;
+    }
+    .expense-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+    .expense-table th, .expense-table td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 9px;
+      font-size: 13px;
+      text-align: left;
+    }
+    .expense-table th { background: #f1f5f9; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: grid;
+      place-items: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #fff;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+    }
+    .search-results {
+      background: #fff;
+      border: 1px solid var(--primary);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <div>
+        <strong id="gpTitle">ઠરાવ બુક</strong>
+        <div id="gpMeta" style="font-size:12px;color:#6b7280;"></div>
+      </div>
+      <div class="sabha-tabs">
+        <button type="button" id="tabGramsabha" class="btn sabha-tab active">ગ્રામસભા</button>
+        <button type="button" id="tabSamanyasabha" class="btn sabha-tab">સામાન્ય સભા</button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button type="button" id="btnLogout" class="btn-danger">લોગ આઉટ</button>
+    </div>
+  </header>
 
+  <main class="container">
+    <!-- Toolbar: Filter, Search, Save, Copy, New Meeting -->
+    <section class="toolbar no-print">
+      <div class="toolbar-group">
+        <select id="filterYear" title="વર્ષ પસંદ કરો">
+          <option value="">વર્ષ પસંદ કરો</option>
+        </select>
+        <select id="filterMeeting" title="સભા તારીખ પસંદ કરો" disabled>
+          <option value="">સભા તારીખ પસંદ કરો</option>
+        </select>
+        <input type="search" id="globalSearch" placeholder="ઠરાવ / મુદ્દો સર્ચ કરો..." style="width:220px;" />
+        <button type="button" id="btnSearch" class="btn-primary">શોધો</button>
+      </div>
+      <div class="toolbar-group">
+        <button type="button" id="btnOpenCopyModal">ઠરાવની નકલ</button>
+        <button type="button" id="btnPrintMeeting" class="btn-primary">સભા PDF / પ્રિન્ટ</button>
+        <button type="button" id="btnSaveAll" class="btn-success">સેવ કરો</button>
+        <button type="button" id="btnNewMeeting" class="btn-warning">+ નવી સભા બનાવો</button>
+      </div>
+    </section>
+
+    <div id="statusToast" class="alert alert-info hidden no-print"></div>
+
+    <!-- Search Results -->
+    <section id="searchResultsSection" class="search-results hidden no-print"></section>
+
+    <!-- Open/Closed Empty State -->
+    <section id="emptyState" class="empty-state hidden no-print">
+      <h2 style="margin-top:0;">અત્યારે કોઈ ગ્રામસભા કે સામાન્ય સભા ખુલ્લી નથી</h2>
+      <p style="color:#6b7280;">
+        ઉપરના ફિલ્ટરમાંથી વર્ષ અને તારીખ પસંદ કરીને જૂની સભા જુઓ, અથવા નવી સભા શરૂ કરો.
+      </p>
+      <button type="button" id="btnEmptyNewMeeting" class="btn-warning">નવી સભા બનાવો</button>
+    </section>
+
+    <!-- Active/Selected Meeting View -->
+    <section id="meetingSection" class="hidden">
+      <div id="meetingBanner" class="meeting-banner"></div>
+      <div id="printPreamble" class="print-only"></div>
+      <div id="tharavList"></div>
+
+      <div class="no-print" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+        <button type="button" id="btnAddTharav" class="btn-primary">+ નવો મુદ્દો / ઠરાવ ઉમેરો</button>
+        <button type="button" id="btnCloseCurrentMeeting" class="btn-danger">આ સભા પૂર્ણ / બંધ કરો</button>
+      </div>
+
+      <div id="printSignatures" class="print-only signature-grid">
+        <div>
+          <div class="sig-line"></div>
+          <strong>તલાટી કમ મંત્રીશ્રી</strong>
+        </div>
+        <div>
+          <div class="sig-line"></div>
+          <strong>સરપંચશ્રી</strong>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Initial Setup Modal (First time) -->
+  <div id="setupModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <h3 style="margin-top:0;">પ્રારંભિક સેટઅપ — ઠરાવ બુક</h3>
+      <div class="form-group">
+        <label>ગ્રામ પંચાયતનું નામ</label>
+        <input type="text" id="setupGpName" readonly />
+      </div>
+      <div class="form-group">
+        <label for="setupStartDate">કઈ તારીખ / વર્ષથી ગ્રામસભા અને સામાન્ય સભા ચાલુ કરવી છે? *</label>
+        <input type="date" id="setupStartDate" required />
+      </div>
+      <button type="button" id="btnSaveSetup" class="btn-success" style="width:100%;">સેવ અને શરૂ કરો</button>
+    </div>
+  </div>
+
+  <!-- New Meeting Modal -->
+  <div id="newMeetingModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <h3 style="margin-top:0;">નવી સભા બનાવો</h3>
+      <form id="newMeetingForm">
+        <div class="form-group">
+          <label for="mtgDate">સભાની તારીખ *</label>
+          <input type="date" id="mtgDate" required />
+        </div>
+        <div class="form-group">
+          <label for="mtgDay">વાર *</label>
+          <select id="mtgDay" required>
+            <option value="સોમવાર">સોમવાર</option>
+            <option value="મંગળવાર">મંગળવાર</option>
+            <option value="બુધવાર">બુધવાર</option>
+            <option value="ગુરુવાર">ગુરુવાર</option>
+            <option value="શુક્રવાર">શુક્રવાર</option>
+            <option value="શનિવાર">શનિવાર</option>
+            <option value="રવિવાર">રવિવાર</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="mtgTime">સમય *</label>
+          <input type="time" id="mtgTime" required />
+        </div>
+        <div class="form-group">
+          <label for="mtgChairRole">અધ્યક્ષ સ્થાન *</label>
+          <select id="mtgChairRole" required>
+            <option value="સરપંચશ્રી">સરપંચશ્રી</option>
+            <option value="ઉપસરપંચશ્રી">ઉપસરપંચશ્રી</option>
+            <option value="અન્ય સભ્ય">અન્ય સભ્ય</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="mtgChairName">અધ્યક્ષ / પદાધિકારીનું નામ *</label>
+          <input type="text" id="mtgChairName" required placeholder="નામ લખો" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn-secondary" data-close="newMeetingModal">રદ કરો</button>
+          <button type="submit" class="btn-success">સભા બનાવો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Close Previous Open Meeting Modal -->
+  <div id="closeMeetingModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <h3 style="margin-top:0;color:#b91c1c;">અગાઉની સભા ખુલ્લી છે — પહેલા બંધ કરો</h3>
+      <p id="closeMeetingInfo"></p>
+      <div class="form-group">
+        <label>છેલ્લા ઠરાવનું પ્રિવ્યુ:</label>
+        <div id="lastTharavPreview" class="alert alert-info"></div>
+      </div>
+      <p style="font-size:13px;font-weight:600;">
+        શું તમે આ ઠરાવથી સભા પૂર્ણ/બંધ કરવા માંગો છો? બંધ થયા પછી એડિટ થઈ શકશે નહીં.
+      </p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn-secondary" data-close="closeMeetingModal">રદ કરો</button>
+        <button type="button" id="btnConfirmCloseMeeting" class="btn-danger">હા, સભા બંધ કરો</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cancel Tharav Modal -->
+  <div id="cancelTharavModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <h3 style="margin-top:0;color:#b91c1c;">ઠરાવ રદ (Cancel) કરો</h3>
+      <form id="cancelTharavForm">
+        <div class="form-group">
+          <label for="cancelTargetNo">રદ કરવાનો ઠરાવ નંબર *</label>
+          <input type="text" id="cancelTargetNo" required placeholder="દા.ત. 3 અથવા 5/1" />
+        </div>
+        <div class="form-group">
+          <label for="cancelByRefNo">કયા ઠરાવની મંજૂરીથી રદ થાય છે? *</label>
+          <input type="text" id="cancelByRefNo" required placeholder="દા.ત. 7" />
+        </div>
+        <div class="form-group">
+          <label for="cancelReason">કારણ / નોંધ</label>
+          <textarea id="cancelReason" rows="2"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn-secondary" data-close="cancelTharavModal">રદ કરો</button>
+          <button type="submit" class="btn-danger">ઠરાવ રદ નોંધો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Copy Tharav Modal -->
+  <div id="copyTharavModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <h3 style="margin-top:0;">ઠરાવની નકલ (PDF / પ્રિન્ટ)</h3>
+      <div class="form-group">
+        <label for="copyYear">વર્ષ</label>
+        <select id="copyYear"></select>
+      </div>
+      <div class="form-group">
+        <label for="copyMeetingId">સભા તારીખ</label>
+        <select id="copyMeetingId"></select>
+      </div>
+      <div class="form-group">
+        <label for="copyTharavNo">ઠરાવ નંબર</label>
+        <input type="text" id="copyTharavNo" placeholder="દા.ત. 1 અથવા 5/1" />
+      </div>
+      <div id="copyPreview" class="tharav-box" style="margin-top:12px;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn-secondary" data-close="copyTharavModal">બંધ કરો</button>
+        <button type="button" id="btnPrintCopy" class="btn-primary">પ્રિન્ટ / PDF ડાઉનલોડ</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
