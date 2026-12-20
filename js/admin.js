@@ -185,7 +185,7 @@ function renderFilteredTables() {
               <div class="action-row">
                 ${p.status === "pending" ? `<button type="button" class="btn-success" data-act="approve" data-lgd="${esc(p.lgdCode)}">Approve</button>` : ""}
                 <button type="button" class="btn-primary" data-act="passkey" data-lgd="${esc(p.lgdCode)}">Passkey</button>
-                <a class="btn btn-success" href="${mailHref}" title="ડિફોલ્ટ ઈમેલ એપમાં મોકલો">Email</a>
+                <button type="button" class="btn-success" data-email-lgd="${esc(p.lgdCode)}" title="ઈમેલ એપમાં મોકલો">Email</button>
                 <button type="button" class="btn-secondary" data-copy-lgd="${esc(p.lgdCode)}">Copy Mail</button>
                 <button type="button" class="btn-warning" data-act="toggle" data-lgd="${esc(p.lgdCode)}">${p.status === "disabled" ? "ચાલુ" : "બંધ"}</button>
                 <button type="button" class="btn-secondary" data-act="email" data-lgd="${esc(p.lgdCode)}">Email Edit</button>
@@ -224,6 +224,18 @@ function bindRowEvents() {
       const text = `LGD: ${p.lgdCode}\nPanchayat: ${p.name}\nPasskey: ${p.currentPasskey || "—"}`;
       await navigator.clipboard.writeText(text);
       showToast(`${p.name} ની ઈમેલ/પાસકી વિગત કોપી થઈ.`);
+    });
+  });
+
+  document.querySelectorAll("[data-email-lgd]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const p = byLgd[btn.dataset.emailLgd];
+      if (!p) return;
+      const href = buildMailtoHref(p);
+      window.location.href = href;
+      const bodyPart = decodeURIComponent(href.split("body=")[1] || "");
+      await navigator.clipboard?.writeText(bodyPart).catch(() => {});
+      showToast(`${p.email || ""} માટે ઈમેલ તૈયાર છે (મેસેજ કોપી પણ થયો).`);
     });
   });
 }
