@@ -125,12 +125,82 @@ document.getElementById("btnLogout").addEventListener("click", () => {
 document.getElementById("tabGramsabha").addEventListener("click", () => switchSabha("gramsabha"));
 document.getElementById("tabSamanyasabha").addEventListener("click", () => switchSabha("samanyasabha"));
 
+
+
+
+
+// 1. switchSabha() માં બેકગ્રાઉન્ડ થીમ
 async function switchSabha(sabha) {
   currentSabha = sabha;
+  document.body.classList.toggle("theme-gramsabha", sabha === "gramsabha");
+  document.body.classList.toggle("theme-samanyasabha", sabha === "samanyasabha");
   document.getElementById("tabGramsabha").classList.toggle("active", sabha === "gramsabha");
   document.getElementById("tabSamanyasabha").classList.toggle("active", sabha === "samanyasabha");
   await loadMeetingsForSabha();
 }
+
+// 2. renderTharavs(isOpen) માં બટનો:
+// - ખુલ્લી સભામાં: Edit, + સબ-ઠરાવ, Delete (કન્ફર્મેશન સાથે)
+// - બંધ સભામાં: માત્ર રદ કરો (જો cancelled ન હોય તો)
+// - બંનેમાં: ઠરાવની નકલ
+const deleteBtnHtml = isOpen
+  ? `<button type="button" class="btn-danger" data-delete-tharav="${t.id}">🗑️ ડિલીટ</button>`
+  : "";
+const cancelBtnHtml = !isOpen && !isCancelled
+  ? `<button type="button" class="btn-warning" data-cancel-closed="${t.tharavNo}">રદ કરો</button>`
+  : "";
+
+// 3. Delete handler (Open sabha only, with confirmation)
+tharavList.querySelectorAll("[data-delete-tharav]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const id = btn.dataset.deleteTharav;
+    if (!confirm(`શું તમે ખરેખર ઠરાવ નં. ${id} ડિલીટ કરવા માંગો છો?`)) return;
+    tharavs = tharavs.filter((x) => x.id !== id);
+    await saveCurrentMeetingTharavs();
+    renderTharavs(true);
+  });
+});
+
+// 4. Cancel handler for closed sabha (requires new sabha/meeting reference + confirmation)
+tharavList.querySelectorAll("[data-cancel-closed]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.getElementById("cancelTargetNo").value = btn.dataset.cancelClosed;
+    openModal("cancelTharavModal");
+  });
+});
+
+document.getElementById("cancelTharavForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const targetNo = document.getElementById("cancelTargetNo").value.trim();
+  const byRefNo = document.getElementById("cancelByRefNo").value.trim();
+  const reason = document.getElementById("cancelReason").value.trim();
+  if (!confirm(`શું તમે ખરેખર ઠરાવ નં. ${targetNo} ને નવી સભાના ઠરાવ નં. ${byRefNo} ના સંદર્ભે રદ કરવા માંગો છો?`)) return;
+
+  const target = tharavs.find((t) => t.tharavNo === targetNo);
+  if (!target) return showToast("આ ઠરાવ નંબર મળ્યો નથી.", "error");
+  target.cancelled = { byRefNo, reason, cancelledAt: new Date().toISOString() };
+
+  // Closed meeting માં પણ cancellation save થાય તે માટે direct setDoc
+  const ref = doc(db, "panchayats", session.lgdCode, currentSabha, currentYear, "meetings", currentMeetingId, "tharavs", encodeURIComponent(target.id));
+  await setDoc(ref, { ...target, updatedAt: serverTimestamp() });
+  closeModal("cancelTharavModal");
+  const cur = meetingsCache.find((m) => m.id === currentMeetingId);
+  renderTharavs(cur?.status === "open");
+  showToast("ઠરાવ રદ નોંધવામાં આવ્યો.");
+});
+
+// 5. Single-Tharav Print (માત્ર સિલેક્ટેડ ઠરાવ)
+document.getElementById("btnPrintCopy").addEventListener("click", () => {
+  const area = document.getElementById("singleCopyPrintArea");
+  area.innerHTML = document.getElementById("copyPreview").innerHTML;
+  document.body.classList.add("printing-single-copy");
+  window.print();
+  document.body.classList.remove("printing-single-copy");
+});
+
+
+
+
 
 // Initial setup check
 async function checkInitialSetup() {
