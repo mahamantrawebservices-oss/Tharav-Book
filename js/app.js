@@ -14,10 +14,10 @@ const sessionRaw = sessionStorage.getItem("tharav_session");
 if (!sessionRaw) {
   window.location.href = "index.html";
 }
-const session = JSON.parse(sessionRaw);
+const session = JSON.parse(sessionRaw || "{}");
 
 // State
-let currentSabha = "gramsabha"; // "gramsabha" | "samanyasabha"
+let currentSabha = "gramsabha";
 let currentYear = "";
 let currentMeetingId = "";
 let meetingsCache = [];
@@ -36,18 +36,21 @@ const meetingBanner = document.getElementById("meetingBanner");
 const tharavList = document.getElementById("tharavList");
 const statusToast = document.getElementById("statusToast");
 
-gpTitle.textContent = `${session.name} ગ્રામ પંચાયત — ઠરાવ બુક`;
-gpMeta.textContent = `તા. ${session.taluka}, જિ. ${session.district} | LGD: ${session.lgdCode}`;
+gpTitle.textContent = `${session.name || ""} ગ્રામ પંચાયત — ઠરાવ બુક`;
+gpMeta.textContent = `તા. ${session.taluka || ""}, જિ. ${session.district || ""} | LGD: ${session.lgdCode || ""}`;
+
+function docSafeId(id) {
+  return String(id).replaceAll("/", "__");
+}
 
 function showToast(msg, type = "info") {
   statusToast.textContent = msg;
   statusToast.className = `alert alert-${type === "error" ? "error" : "info"} no-print`;
   statusToast.classList.remove("hidden");
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => statusToast.classList.add("hidden"), 4000);
+  showToast._t = setTimeout(() => statusToast.classList.add("hidden"), 4500);
 }
 
-// Default templates
 function buildDefaultTharavs(sabhaType) {
   if (sabhaType === "gramsabha") {
     return [
@@ -61,7 +64,7 @@ function buildDefaultTharavs(sabhaType) {
         muddoTitle: "ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત",
         detail:
           "આથી આજ રોજ મળેલ ગ્રામસભામાં ગત સભાની કાર્યવાહીનોંધ વિગતે વંચાણે લેવામાં આવી. જેમાં કોઈ પ્રશ્ન કે સવાલ ના હોવાથી ગત સભાની કાર્યવાહીનોંધને આજની સભામાં બહાલી આપવામાં આવે છે. ઠરાવ સર્વાનુમતે મંજૂર.",
-        approvalType: "unanimous", // "unanimous" | "majority"
+        approvalType: "unanimous",
         votesFor: 0,
         votesAgainst: 0,
         cancelled: null,
@@ -109,8 +112,8 @@ function buildDefaultTharavs(sabhaType) {
 }
 
 // Modals
-function openModal(id) { document.getElementById(id).classList.remove("hidden"); }
-function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+function openModal(id) { document.getElementById(id)?.classList.remove("hidden"); }
+function closeModal(id) { document.getElementById(id)?.classList.add("hidden"); }
 document.querySelectorAll("[data-close]").forEach((btn) => {
   btn.addEventListener("click", () => closeModal(btn.dataset.close));
 });
@@ -125,11 +128,6 @@ document.getElementById("btnLogout").addEventListener("click", () => {
 document.getElementById("tabGramsabha").addEventListener("click", () => switchSabha("gramsabha"));
 document.getElementById("tabSamanyasabha").addEventListener("click", () => switchSabha("samanyasabha"));
 
-
-
-
-
-// 1. switchSabha() માં બેકગ્રાઉન્ડ થીમ
 async function switchSabha(sabha) {
   currentSabha = sabha;
   document.body.classList.toggle("theme-gramsabha", sabha === "gramsabha");
@@ -139,70 +137,7 @@ async function switchSabha(sabha) {
   await loadMeetingsForSabha();
 }
 
-// 2. renderTharavs(isOpen) માં બટનો:
-// - ખુલ્લી સભામાં: Edit, + સબ-ઠરાવ, Delete (કન્ફર્મેશન સાથે)
-// - બંધ સભામાં: માત્ર રદ કરો (જો cancelled ન હોય તો)
-// - બંનેમાં: ઠરાવની નકલ
-const deleteBtnHtml = isOpen
-  ? `<button type="button" class="btn-danger" data-delete-tharav="${t.id}">🗑️ ડિલીટ</button>`
-  : "";
-const cancelBtnHtml = !isOpen && !isCancelled
-  ? `<button type="button" class="btn-warning" data-cancel-closed="${t.tharavNo}">રદ કરો</button>`
-  : "";
-
-// 3. Delete handler (Open sabha only, with confirmation)
-tharavList.querySelectorAll("[data-delete-tharav]").forEach((btn) => {
-  btn.addEventListener("click", async () => {
-    const id = btn.dataset.deleteTharav;
-    if (!confirm(`શું તમે ખરેખર ઠરાવ નં. ${id} ડિલીટ કરવા માંગો છો?`)) return;
-    tharavs = tharavs.filter((x) => x.id !== id);
-    await saveCurrentMeetingTharavs();
-    renderTharavs(true);
-  });
-});
-
-// 4. Cancel handler for closed sabha (requires new sabha/meeting reference + confirmation)
-tharavList.querySelectorAll("[data-cancel-closed]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.getElementById("cancelTargetNo").value = btn.dataset.cancelClosed;
-    openModal("cancelTharavModal");
-  });
-});
-
-document.getElementById("cancelTharavForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const targetNo = document.getElementById("cancelTargetNo").value.trim();
-  const byRefNo = document.getElementById("cancelByRefNo").value.trim();
-  const reason = document.getElementById("cancelReason").value.trim();
-  if (!confirm(`શું તમે ખરેખર ઠરાવ નં. ${targetNo} ને નવી સભાના ઠરાવ નં. ${byRefNo} ના સંદર્ભે રદ કરવા માંગો છો?`)) return;
-
-  const target = tharavs.find((t) => t.tharavNo === targetNo);
-  if (!target) return showToast("આ ઠરાવ નંબર મળ્યો નથી.", "error");
-  target.cancelled = { byRefNo, reason, cancelledAt: new Date().toISOString() };
-
-  // Closed meeting માં પણ cancellation save થાય તે માટે direct setDoc
-  const ref = doc(db, "panchayats", session.lgdCode, currentSabha, currentYear, "meetings", currentMeetingId, "tharavs", encodeURIComponent(target.id));
-  await setDoc(ref, { ...target, updatedAt: serverTimestamp() });
-  closeModal("cancelTharavModal");
-  const cur = meetingsCache.find((m) => m.id === currentMeetingId);
-  renderTharavs(cur?.status === "open");
-  showToast("ઠરાવ રદ નોંધવામાં આવ્યો.");
-});
-
-// 5. Single-Tharav Print (માત્ર સિલેક્ટેડ ઠરાવ)
-document.getElementById("btnPrintCopy").addEventListener("click", () => {
-  const area = document.getElementById("singleCopyPrintArea");
-  area.innerHTML = document.getElementById("copyPreview").innerHTML;
-  document.body.classList.add("printing-single-copy");
-  window.print();
-  document.body.classList.remove("printing-single-copy");
-});
-
-
-
-
-
-// Initial setup check
+// Initial setup
 async function checkInitialSetup() {
   const snap = await getDoc(doc(db, "panchayats", session.lgdCode));
   const data = snap.exists() ? snap.data() : {};
@@ -217,37 +152,26 @@ async function checkInitialSetup() {
 document.getElementById("btnSaveSetup").addEventListener("click", async () => {
   const startDate = document.getElementById("setupStartDate").value;
   if (!startDate) return showToast("કૃપા કરીને શરૂઆતની તારીખ પસંદ કરો.", "error");
-
-  await setDoc(
-    doc(db, "panchayats", session.lgdCode),
-    { setupStartDate: startDate },
-    { merge: true }
-  );
+  await setDoc(doc(db, "panchayats", session.lgdCode), { setupStartDate: startDate }, { merge: true });
   session.setupStartDate = startDate;
   closeModal("setupModal");
   showToast("પ્રારંભિક સેટઅપ સાચવવામાં આવ્યું.");
   await loadMeetingsForSabha();
 });
 
-// Load years & meetings for current sabha
 async function loadMeetingsForSabha() {
   const currentCalendarYear = String(new Date().getFullYear());
   const yearsSet = new Set([currentCalendarYear]);
-  if (session.setupStartDate) {
-    yearsSet.add(session.setupStartDate.slice(0, 4));
-  }
+  if (session.setupStartDate) yearsSet.add(session.setupStartDate.slice(0, 4));
 
-  // Scan years 2020..nextYear via known docs or existing meetings
-  const candidateYears = Array.from(yearsSet);
   meetingsCache = [];
-
-  for (const yr of candidateYears) {
+  for (const yr of Array.from(yearsSet)) {
     const colRef = collection(db, "panchayats", session.lgdCode, currentSabha, yr, "meetings");
     const snap = await getDocs(query(colRef, orderBy("date", "desc")));
     snap.forEach((d) => meetingsCache.push({ id: d.id, year: yr, ...d.data() }));
   }
 
-  const allYears = Array.from(new Set(meetingsCache.map((m) => m.year).concat(candidateYears))).sort().reverse();
+  const allYears = Array.from(new Set(meetingsCache.map((m) => m.year).concat(Array.from(yearsSet)))).sort().reverse();
   filterYear.innerHTML = '<option value="">વર્ષ પસંદ કરો</option>';
   allYears.forEach((yr) => {
     const opt = document.createElement("option");
@@ -256,7 +180,6 @@ async function loadMeetingsForSabha() {
     filterYear.appendChild(opt);
   });
 
-  // Rule: Open meeting auto-displays first
   const openMeeting = meetingsCache.find((m) => m.status === "open");
   if (openMeeting) {
     currentYear = openMeeting.year;
@@ -332,8 +255,8 @@ async function selectMeeting(year, meetingId) {
   const thSnap = await getDocs(
     collection(db, "panchayats", session.lgdCode, currentSabha, year, "meetings", meetingId, "tharavs")
   );
-  tharavs = thSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  tharavs.sort((a, b) => a.tharavNo.localeCompare(b.tharavNo, undefined, { numeric: true }));
+  tharavs = thSnap.docs.map((d) => ({ id: d.data().id || d.id, ...d.data() }));
+  tharavs.sort((a, b) => String(a.tharavNo).localeCompare(String(b.tharavNo), undefined, { numeric: true }));
   renderTharavs(isOpen);
 }
 
@@ -367,56 +290,55 @@ function renderTharavs(isOpen) {
         <table class="expense-table">
           <thead><tr><th>ક્રમ</th><th>ખર્ચની વિગત</th><th>રકમ</th></tr></thead>
           <tbody>${rows}</tbody>
-          <tfoot>
-            <tr>
-              <td colspan="2" style="text-align:right;"><strong>કુલ ખર્ચ</strong></td>
-              <td><strong>₹${total.toLocaleString("en-IN")}</strong></td>
-            </tr>
-          </tfoot>
+          <tfoot><tr><td colspan="2" style="text-align:right;"><strong>કુલ ખર્ચ</strong></td><td><strong>₹${total.toLocaleString("en-IN")}</strong></td></tr></tfoot>
         </table>
         ${isEditing ? `<button type="button" class="btn-secondary no-print" data-add-exp="${t.id}">+ ખર્ચ લીટી ઉમેરો</button>` : ""}
         <p style="margin-top:8px;">${escapeHtml(t.footerNote || "")}</p>
       `;
     }
 
+    const deleteBtnHtml = isOpen
+      ? `<button type="button" class="btn-danger" data-delete-tharav="${escapeAttr(t.id)}">🗑️ ડિલીટ</button>`
+      : "";
+    const cancelBtnHtml = !isOpen && !isCancelled
+      ? `<button type="button" class="btn-warning" data-cancel-closed="${escapeAttr(t.tharavNo)}">રદ કરો</button>`
+      : "";
+
     box.innerHTML = `
       <div class="tharav-header">
         <div>
           <strong>મુદ્દા નં. ${escapeHtml(t.muddoNo)}</strong> — ${
             isEditing
-              ? `<input data-edit-title="${t.id}" value="${escapeAttr(t.muddoTitle)}" style="display:inline-block;width:300px;" />`
+              ? `<input data-edit-title="${escapeAttr(t.id)}" value="${escapeAttr(t.muddoTitle)}" style="display:inline-block;width:300px;" />`
               : escapeHtml(t.muddoTitle)
           }
           <div style="font-size:13px;color:#374151;">ઠરાવ નં. <strong>${escapeHtml(t.tharavNo)}</strong></div>
         </div>
         <div class="tharav-actions no-print">
-          ${isOpen ? `<button type="button" data-edit="${t.id}" title="એડિટ કરો">✏️ એડિટ</button>` : ""}
-          ${isOpen && !t.parentId ? `<button type="button" class="btn-primary" data-sub="${t.id}">+ સબ-ઠરાવ</button>` : ""}
-          ${isOpen && !isCancelled ? `<button type="button" class="btn-danger" data-cancel-open="${t.id}">રદ કરો</button>` : ""}
-          <button type="button" class="btn-secondary" data-copy-single="${t.tharavNo}">ઠરાવની નકલ</button>
+          ${isOpen ? `<button type="button" data-edit="${escapeAttr(t.id)}">✏️ એડિટ</button>` : ""}
+          ${isOpen && !t.parentId ? `<button type="button" class="btn-primary" data-sub="${escapeAttr(t.id)}">+ સબ-ઠરાવ</button>` : ""}
+          ${deleteBtnHtml}
+          ${cancelBtnHtml}
+          <button type="button" class="btn-secondary" data-copy-single="${escapeAttr(t.tharavNo)}">ઠરાવની નકલ</button>
         </div>
       </div>
       <div>
         ${
           isEditing
-            ? `<textarea data-edit-detail="${t.id}" rows="4">${escapeHtml(t.detail)}</textarea>
+            ? `<textarea data-edit-detail="${escapeAttr(t.id)}" rows="4">${escapeHtml(t.detail)}</textarea>
                <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-                 <select data-edit-approval="${t.id}" style="width:auto;">
+                 <select data-edit-approval="${escapeAttr(t.id)}" style="width:auto;">
                    <option value="unanimous" ${t.approvalType === "unanimous" ? "selected" : ""}>સર્વાનુમતે મંજૂર</option>
                    <option value="majority" ${t.approvalType === "majority" ? "selected" : ""}>બહુમતીથી મંજૂર</option>
                  </select>
-                 <input type="number" data-edit-for="${t.id}" value="${t.votesFor || 0}" placeholder="તરફેણ" style="width:110px;" />
-                 <input type="number" data-edit-against="${t.id}" value="${t.votesAgainst || 0}" placeholder="વિરુદ્ધ" style="width:110px;" />
+                 <input type="number" data-edit-for="${escapeAttr(t.id)}" value="${t.votesFor || 0}" style="width:110px;" />
+                 <input type="number" data-edit-against="${escapeAttr(t.id)}" value="${t.votesAgainst || 0}" style="width:110px;" />
                </div>`
             : `<p style="margin:0 0 8px;">${escapeHtml(t.detail)}</p>`
         }
         ${expensesHtml}
         <div style="margin-top:8px;font-size:13px;">${voteText}</div>
-        ${
-          isCancelled
-            ? `<div class="cancelled-stamp">ઠરાવ રદ કરેલ છે (ઠરાવ નં. ${escapeHtml(t.cancelled.byRefNo)} મુજબ)</div>`
-            : ""
-        }
+        ${isCancelled ? `<div class="cancelled-stamp">ઠરાવ રદ કરેલ છે (ઠરાવ નં. ${escapeHtml(t.cancelled.byRefNo)} મુજબ)</div>` : ""}
       </div>
     `;
     tharavList.appendChild(box);
@@ -464,15 +386,25 @@ function bindTharavEvents(isOpen) {
         cancelled: null,
         expenses: []
       });
-      tharavs.sort((a, b) => a.tharavNo.localeCompare(b.tharavNo, undefined, { numeric: true }));
+      tharavs.sort((a, b) => String(a.tharavNo).localeCompare(String(b.tharavNo), undefined, { numeric: true }));
       editingId = nextSubNo;
       renderTharavs(isOpen);
     });
   });
 
-  tharavList.querySelectorAll("[data-cancel-open]").forEach((btn) => {
+  tharavList.querySelectorAll("[data-delete-tharav]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.deleteTharav;
+      if (!confirm(`શું તમે ખરેખર ઠરાવ નં. ${id} ડિલીટ કરવા માંગો છો?`)) return;
+      tharavs = tharavs.filter((x) => x.id !== id);
+      await saveCurrentMeetingTharavs();
+      renderTharavs(true);
+    });
+  });
+
+  tharavList.querySelectorAll("[data-cancel-closed]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.getElementById("cancelTargetNo").value = btn.dataset.cancelOpen;
+      document.getElementById("cancelTargetNo").value = btn.dataset.cancelClosed;
       openModal("cancelTharavModal");
     });
   });
@@ -507,12 +439,9 @@ function collectEditsIntoState() {
   });
 }
 
-// Add new main tharav
 document.getElementById("btnAddTharav").addEventListener("click", () => {
   collectEditsIntoState();
-  const mainNums = tharavs
-    .filter((t) => !t.parentId)
-    .map((t) => parseInt(t.tharavNo, 10) || 0);
+  const mainNums = tharavs.filter((t) => !t.parentId).map((t) => parseInt(t.tharavNo, 10) || 0);
   const nextNo = String((mainNums.length ? Math.max(...mainNums) : 0) + 1);
   tharavs.push({
     id: nextNo,
@@ -533,38 +462,28 @@ document.getElementById("btnAddTharav").addEventListener("click", () => {
   renderTharavs(true);
 });
 
-// General Save button
 document.getElementById("btnSaveAll").addEventListener("click", saveCurrentMeetingTharavs);
 
 async function saveCurrentMeetingTharavs() {
-  if (!currentMeetingId) return;
+  if (!currentMeetingId || !currentYear) return showToast("પહેલા સભા પસંદ કરો.", "error");
   collectEditsIntoState();
   for (const t of tharavs) {
     const ref = doc(
-      db,
-      "panchayats",
-      session.lgdCode,
-      currentSabha,
-      currentYear,
-      "meetings",
-      currentMeetingId,
-      "tharavs",
-      encodeURIComponent(t.id)
+      db, "panchayats", session.lgdCode, currentSabha, currentYear, "meetings", currentMeetingId, "tharavs", docSafeId(t.id)
     );
     await setDoc(ref, { ...t, updatedAt: serverTimestamp() });
   }
   editingId = null;
   showToast("બધા ઠરાવો સફળતાપૂર્વક સેવ થઈ ગયા.");
-  renderTharavs(true);
+  const cur = meetingsCache.find((m) => m.id === currentMeetingId);
+  renderTharavs(cur?.status === "open");
 }
 
-// New Meeting trigger (checks open meeting first)
 function handleNewMeetingClick() {
   const openM = meetingsCache.find((m) => m.status === "open");
   if (openM) {
     pendingNewMeetingAfterClose = true;
-    document.getElementById("closeMeetingInfo").textContent =
-      `સભા: ${openM.date} (${openM.chairRole} ${openM.chairName})`;
+    document.getElementById("closeMeetingInfo").textContent = `સભા: ${openM.date} (${openM.chairRole} ${openM.chairName})`;
     document.getElementById("lastTharavPreview").textContent =
       tharavs.length ? `ઠરાવ નં. ${tharavs[tharavs.length - 1].tharavNo}: ${tharavs[tharavs.length - 1].muddoTitle}` : "કોઈ ઠરાવ નથી";
     openModal("closeMeetingModal");
@@ -624,15 +543,10 @@ document.getElementById("newMeetingForm").addEventListener("submit", async (e) =
     createdAt: serverTimestamp()
   };
 
-  await setDoc(
-    doc(db, "panchayats", session.lgdCode, currentSabha, year, "meetings", meetingId),
-    meetingData
-  );
-
-  const defaults = buildDefaultTharavs(currentSabha);
-  for (const d of defaults) {
+  await setDoc(doc(db, "panchayats", session.lgdCode, currentSabha, year, "meetings", meetingId), meetingData);
+  for (const d of buildDefaultTharavs(currentSabha)) {
     await setDoc(
-      doc(db, "panchayats", session.lgdCode, currentSabha, year, "meetings", meetingId, "tharavs", d.id),
+      doc(db, "panchayats", session.lgdCode, currentSabha, year, "meetings", meetingId, "tharavs", docSafeId(d.id)),
       d
     );
   }
@@ -640,23 +554,30 @@ document.getElementById("newMeetingForm").addEventListener("submit", async (e) =
   closeModal("newMeetingModal");
   e.target.reset();
   await loadMeetingsForSabha();
+  showToast("નવી સભા તૈયાર થઈ ગઈ છે.");
 });
 
-// Cancel Tharav submit
 document.getElementById("cancelTharavForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const targetNo = document.getElementById("cancelTargetNo").value.trim();
   const byRefNo = document.getElementById("cancelByRefNo").value.trim();
   const reason = document.getElementById("cancelReason").value.trim();
+  if (!confirm(`શું તમે ખરેખર ઠરાવ નં. ${targetNo} ને નવી સભાના ઠરાવ નં. ${byRefNo} ના સંદર્ભે રદ કરવા માંગો છો?`)) return;
+
   const target = tharavs.find((t) => t.tharavNo === targetNo);
   if (!target) return showToast("આ ઠરાવ નંબર મળ્યો નથી.", "error");
+  target.cancelled = { byRefNo, reason, cancelledAt: new Date().toISOString() };
 
-  target.cancelled = { byRefNo, reason };
-  await saveCurrentMeetingTharavs();
+  const ref = doc(
+    db, "panchayats", session.lgdCode, currentSabha, currentYear, "meetings", currentMeetingId, "tharavs", docSafeId(target.id)
+  );
+  await setDoc(ref, { ...target, updatedAt: serverTimestamp() });
   closeModal("cancelTharavModal");
+  const cur = meetingsCache.find((m) => m.id === currentMeetingId);
+  renderTharavs(cur?.status === "open");
+  showToast("ઠરાવ રદ નોંધવામાં આવ્યો.");
 });
 
-// Global search across loaded meetings
 document.getElementById("btnSearch").addEventListener("click", async () => {
   const q = document.getElementById("globalSearch").value.trim().toLowerCase();
   const resSec = document.getElementById("searchResultsSection");
@@ -677,18 +598,12 @@ document.getElementById("btnSearch").addEventListener("click", async () => {
 
   resSec.innerHTML = matches.length
     ? `<strong>સર્ચ પરિણામો (${matches.length}):</strong><ul>` +
-      matches
-        .map(
-          (x) =>
-            `<li>${x.date} (${x.year}) — ઠરાવ નં. <strong>${x.tharavNo}</strong>: ${escapeHtml(x.title)}</li>`
-        )
-        .join("") +
+      matches.map((x) => `<li>${x.date} (${x.year}) — ઠરાવ નં. <strong>${x.tharavNo}</strong>: ${escapeHtml(x.title)}</li>`).join("") +
       `</ul>`
     : "કોઈ મેળ ખાતો ઠરાવ મળ્યો નથી.";
   resSec.classList.remove("hidden");
 });
 
-// Copy modal helper
 async function openCopyModalFor(year, meetingId, tharavNo) {
   const copyYear = document.getElementById("copyYear");
   const copyMtg = document.getElementById("copyMeetingId");
@@ -706,9 +621,28 @@ async function openCopyModalFor(year, meetingId, tharavNo) {
 document.getElementById("btnOpenCopyModal").addEventListener("click", () =>
   openCopyModalFor(currentYear, currentMeetingId, "")
 );
+document.getElementById("copyYear").addEventListener("change", async () => {
+  const copyYear = document.getElementById("copyYear").value;
+  const copyMtg = document.getElementById("copyMeetingId");
+  const list = meetingsCache.filter((m) => m.year === copyYear);
+  copyMtg.innerHTML = list.map((m) => `<option value="${m.id}">${m.date}</option>`).join("");
+  await renderCopyPreview();
+});
+document.getElementById("copyMeetingId").addEventListener("change", renderCopyPreview);
 document.getElementById("copyTharavNo").addEventListener("input", renderCopyPreview);
-document.getElementById("btnPrintCopy").addEventListener("click", () => window.print());
-document.getElementById("btnPrintMeeting").addEventListener("click", () => window.print());
+
+document.getElementById("btnPrintCopy").addEventListener("click", () => {
+  const area = document.getElementById("singleCopyPrintArea");
+  area.innerHTML = document.getElementById("copyPreview").innerHTML;
+  document.body.classList.add("printing-single-copy");
+  window.print();
+  setTimeout(() => document.body.classList.remove("printing-single-copy"), 500);
+});
+
+document.getElementById("btnPrintMeeting").addEventListener("click", () => {
+  document.body.classList.remove("printing-single-copy");
+  window.print();
+});
 
 async function renderCopyPreview() {
   const y = document.getElementById("copyYear").value;
@@ -720,13 +654,13 @@ async function renderCopyPreview() {
   const snap = await getDocs(
     collection(db, "panchayats", session.lgdCode, currentSabha, y, "meetings", mId, "tharavs")
   );
-  const found = snap.docs.map((d) => d.data()).find((t) => t.tharavNo === no);
+  const found = snap.docs.map((d) => d.data()).find((t) => String(t.tharavNo) === no);
   if (!found) return (prev.innerHTML = "ઠરાવ મળ્યો નથી.");
 
   const m = meetingsCache.find((x) => x.id === mId);
   prev.innerHTML = `
     <div style="text-align:center;border-bottom:1px solid #ccc;padding-bottom:6px;">
-      <strong>${session.name} ગ્રામ પંચાયત</strong><br/>તા. ${session.taluka}, જિ. ${session.district}
+      <strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}
     </div>
     <p style="font-size:13px;">
       આથી આજ રોજ તારીખ ${m?.date || ""} (${m?.day || ""}) સમય ${m?.time || ""} ના રોજ ${m?.chairRole || ""} ${m?.chairName || ""} ના અધ્યક્ષસ્થાને સભા યોજાઈ, જેમાં કોરમ થવાથી કાર્યવાહી શરૂ કરવામાં આવી.
@@ -738,16 +672,15 @@ async function renderCopyPreview() {
 }
 
 function escapeHtml(s = "") {
-  return String(s)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+  return String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 function escapeAttr(s = "") {
   return escapeHtml(s).replaceAll("'", "&#39;");
 }
 
 // Boot
-await checkInitialSetup();
-await switchSabha("gramsabha");
+(async () => {
+  if (!session.lgdCode) return;
+  await checkInitialSetup();
+  await switchSabha("gramsabha");
+})();
