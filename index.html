@@ -1,1 +1,99 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ઠરાવ બુક — લોગિન / રજીસ્ટ્રેશન</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div class="auth-header">
+        <h1>ઠરાવ બુક</h1>
+        <p style="margin:4px 0 0;color:#6b7280;font-size:13px;">
+          ગ્રામસભા અને સામાન્ય સભા ડિજિટલ ઠરાવ નોંધણી પોર્ટલ
+        </p>
+      </div>
 
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="login">લોગિન</button>
+        <button type="button" class="tab-btn" data-tab="register">રજીસ્ટ્રેશન</button>
+        <button type="button" class="tab-btn" data-tab="forgot">ફોરગેટ પાસકી</button>
+      </div>
+
+      <!-- ૧. લોગિન (માત્ર LGD કોડ + Passkey) -->
+      <form id="loginForm" class="auth-form">
+        <div class="form-group">
+          <label for="loginLgd">LGD કોડ *</label>
+          <input type="text" id="loginLgd" required placeholder="દા.ત. 123456" />
+        </div>
+        <div class="form-group">
+          <label for="loginPasskey">પાસકી (Passkey) *</label>
+          <input type="password" id="loginPasskey" required placeholder="એડમિન દ્વારા મળેલ પાસકી" />
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">લોગિન કરો</button>
+      </form>
+
+      <!-- ૨. રજીસ્ટ્રેશન રિક્વેસ્ટ (જિલ્લો -> તાલુકો -> ગ્રામ પંચાયત + LGD + Email + T&C) -->
+      <form id="registerForm" class="auth-form hidden">
+        <div class="form-group">
+          <label for="regDistrict">જિલ્લો *</label>
+          <select id="regDistrict" required>
+            <option value="">જિલ્લો પસંદ કરો</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="regTaluka">તાલુકો *</label>
+          <select id="regTaluka" required disabled>
+            <option value="">પહેલા જિલ્લો પસંદ કરો</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="regPanchayat">ગ્રામ પંચાયત *</label>
+          <select id="regPanchayat" required disabled>
+            <option value="">પહેલા તાલુકો પસંદ કરો</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="regLgd">LGD કોડ *</label>
+          <input type="text" id="regLgd" required placeholder="ગ્રામ પંચાયતનો LGD કોડ" />
+        </div>
+        <div class="form-group">
+          <label for="regEmail">ઈમેલ આઈડી *</label>
+          <input type="email" id="regEmail" required placeholder="panchayat@example.com" />
+        </div>
+        <div class="form-group checkbox-row">
+          <input type="checkbox" id="regTerms" required />
+          <label for="regTerms" style="margin:0;font-weight:400;">
+            હું નિયમો અને શરતો (Terms & Conditions) સાથે સંમત છું અને એડમિન એપ્રોવલ પછી જ પાસકી મળશે તે સમજું છું.
+          </label>
+        </div>
+        <button type="submit" class="btn-success" style="width:100%;">રજીસ્ટ્રેશન રિક્વેસ્ટ મોકલો</button>
+      </form>
+
+      <!-- ૩. ફોરગેટ પાસકી રિક્વેસ્ટ -->
+      <form id="forgotForm" class="auth-form hidden">
+        <div class="form-group">
+          <label for="forgotLgd">LGD કોડ *</label>
+          <input type="text" id="forgotLgd" required placeholder="તમારો LGD કોડ" />
+        </div>
+        <div class="form-group">
+          <label for="forgotEmail">રજીસ્ટર્ડ ઈમેલ આઈડી *</label>
+          <input type="email" id="forgotEmail" required placeholder="રજીસ્ટ્રેશન વખતનું ઈમેલ" />
+        </div>
+        <button type="submit" class="btn-warning" style="width:100%;">નવી પાસકી માટે રિક્વેસ્ટ મોકલો</button>
+      </form>
+
+      <div id="authMessage" class="alert hidden"></div>
+
+      <div class="footer-link">
+        <a href="admin.html">એડમિન પેનલ લોગિન →</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/locations.js"></script>
+  <script type="module" src="js/auth.js"></script>
+</body>
+</html>
