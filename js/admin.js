@@ -1,17 +1,13 @@
+// js/admin.js (Row-level mailto button + Filter counts + Current passkey column)
 import { db } from "./firebase-config.js";
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  deleteDoc,
-  serverTimestamp
+  collection, doc, getDoc, getDocs, setDoc, deleteDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 let adminHashCache = "";
-let pendingAction = null; // { type, lgdCode, reqId, panchayat }
-let lastGeneratedMailText = "";
+let pendingAction = null;
+let allPanchayats = [];
+let allRequests = [];
 
 const loginView = document.getElementById("adminLoginView");
 const dashView = document.getElementById("adminDashboardView");
@@ -20,18 +16,23 @@ const toastEl = document.getElementById("adminToast");
 
 async function sha256(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function generatePasskey(length = 8) {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789@#$";
-  let out = "";
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const arr = new Uint32Array(length);
   crypto.getRandomValues(arr);
-  for (let i = 0; i < length; i++) out += chars[arr[i] % chars.length];
-  return out;
+  return Array.from(arr, (n) => chars[n % chars.length]).join("");
+}
+
+function buildMailtoHref(p) {
+  const passText = p.currentPasskey || "(હજુ જનરેટ થઈ નથી)";
+  const subject = `ઠરાવ બુક — ${p.name} ગ્રામ પંચાયત પાસકી`;
+  const body =
+    `નમસ્તે,\n\n${p.name} ગ્રામ પંચાયત (LGD Code: ${p.lgdCode}) ની વિગતો:\n` +
+    `LGD કોડ: ${p.lgdCode}\nપાસકી (Passkey): ${passText}\n\nકૃપા કરીને આ પાસકી સુરક્ષિત રાખશો.`;
+  return `mailto:${encodeURIComponent(p.email || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 function showToast(msg, type = "info") {
@@ -42,23 +43,20 @@ function showToast(msg, type = "info") {
   showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 4500);
 }
 
-// Admin Login against Firestore config/admin (hashed)
+// Admin login
 document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const code = document.getElementById("adminCodeInput").value.trim();
   const cfgSnap = await getDoc(doc(db, "config", "admin"));
   if (!cfgSnap.exists() || !cfgSnap.data().passcodeHash) {
-    authMsg.textContent = "Firestore માં config/admin.passcodeHash સેટ કરેલ નથી.";
-    authMsg.classList.remove("hidden");
-    return;
+    authMsg.textContent = "config/admin.passcodeHash સેટ કરેલ નથી.";
+    return authMsg.classList.remove("hidden");
   }
   const inputHash = await sha256(code);
   if (inputHash !== cfgSnap.data().passcodeHash) {
     authMsg.textContent = "એડમિન કોડ ખોટો છે.";
-    authMsg.classList.remove("hidden");
-    return;
+    return authMsg.classList.remove("hidden");
   }
-
   adminHashCache = inputHash;
   sessionStorage.setItem("tharav_admin_auth", inputHash);
   loginView.classList.add("hidden");
@@ -82,133 +80,171 @@ document.getElementById("btnAdminLogout").addEventListener("click", () => {
 
 document.getElementById("btnRefreshAdmin").addEventListener("click", loadAdminData);
 
+// Filter dropdowns
+const fDistrict = document.getElementById("admFilterDistrict");
+const fTaluka = document.getElementById("admFilterTaluka");
+const fStatus = document.getElementById("admFilterStatus");
+
+function populateAdminDistricts() {
+  const dists = Array.from(
+    new Set([...Object.keys(window.LOCATION_DATA || {}), ...allPanchayats.map((p) => p.district).filter(Boolean)])
+  ).sort();
+  fDistrict.innerHTML = '<option value="">બધા જિલ્લા</option>' + dists.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+}
+
+fDistrict.addEventListener("change", () => {
+  const d = fDistrict.value;
+  fTaluka.innerHTML = '<option value="">બધા તાલુકા</option>';
+  if (!d) {
+    fTaluka.disabled = true;
+    return renderFilteredTables();
+  }
+  const talukas = Array.from(
+    new Set([
+      ...Object.keys((window.LOCATION_DATA && window.LOCATION_DATA[d]) || {}),
+      ...allPanchayats.filter((p) => p.district === d).map((p) => p.taluka).filter(Boolean)
+    ])
+  ).sort();
+  fTaluka.innerHTML += talukas.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  fTaluka.disabled = false;
+  renderFilteredTables();
+});
+
+fTaluka.addEventListener("change", renderFilteredTables);
+fStatus.addEventListener("change", renderFilteredTables);
+document.getElementById("btnResetAdmFilters").addEventListener("click", () => {
+  fDistrict.value = "";
+  fTaluka.innerHTML = '<option value="">બધા તાલુકા</option>';
+  fTaluka.disabled = true;
+  fStatus.value = "";
+  renderFilteredTables();
+});
+
 async function loadAdminData() {
-  const [pSnap, rSnap] = await Promise.all([
-    getDocs(collection(db, "panchayats")),
-    getDocs(collection(db, "requests"))
-  ]);
+  const [pSnap, rSnap] = await Promise.all([getDocs(collection(db, "panchayats")), getDocs(collection(db, "requests"))]);
+  allPanchayats = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  allRequests = rSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  populateAdminDistricts();
+  renderFilteredTables();
+}
 
-  const panchayats = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const requests = rSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+function renderFilteredTables() {
+  const dVal = fDistrict.value;
+  const tVal = fTaluka.value;
+  const sVal = fStatus.value;
 
-  // Render requests
-  const reqTbody = document.getElementById("requestsTbody");
-  reqTbody.innerHTML = requests.length
-    ? requests
-        .map(
-          (r) => `
+  const districtVillagesCount = dVal
+    ? Object.values((window.LOCATION_DATA && window.LOCATION_DATA[dVal]) || {}).reduce((s, arr) => s + arr.length, 0)
+    : 0;
+
+  const filteredP = allPanchayats.filter((p) => {
+    if (dVal && p.district !== dVal) return false;
+    if (tVal && p.taluka !== tVal) return false;
+    if (sVal && p.status !== sVal) return false;
+    return true;
+  });
+
+  const filteredLgds = new Set(filteredP.map((p) => p.lgdCode));
+  const filteredReq = allRequests.filter((r) => {
+    if (!dVal && !tVal) return true;
+    return filteredLgds.has(r.lgdCode);
+  });
+
+  const pendingInScope = filteredP.filter((p) => p.status === "pending").length;
+  document.getElementById("adminStatsBar").innerHTML = `
+    <span><strong>દર્શાવેલ પંચાયતો:</strong> ${filteredP.length}</span>
+    <span><strong>રિક્વેસ્ટ્સ (Pending):</strong> ${pendingInScope}</span>
+    <span><strong>ફોરગેટ રિક્વેસ્ટ્સ:</strong> ${filteredReq.length}</span>
+    ${dVal ? `<span><strong>${esc(dVal)} જિલ્લામાં ગામો (Locations list):</strong> ${districtVillagesCount}</span>` : ""}
+    ${tVal ? `<span><strong>${esc(tVal)} તાલુકામાં પંચાયતો:</strong> ${filteredP.length}</span>` : ""}
+  `;
+
+  document.getElementById("requestsTbody").innerHTML = filteredReq.length
+    ? filteredReq.map((r) => `
         <tr>
           <td><strong>${esc(r.lgdCode)}</strong></td>
           <td>${esc(r.email)}</td>
           <td><span class="pill pill-pending">${esc(r.status || "pending")}</span></td>
-          <td>
-            <button type="button" class="btn-warning" data-req-passkey="${esc(r.lgdCode)}" data-req-id="${esc(r.id)}">
-              નવી પાસકી જનરેટ કરો
-            </button>
-          </td>
-        </tr>`
-        )
-        .join("")
-    : `<tr><td colspan="4" style="text-align:center;color:#6b7280;">કોઈ પેન્ડિંગ રિક્વેસ્ટ નથી.</td></tr>`;
+          <td><button type="button" class="btn-warning" data-req-passkey="${esc(r.lgdCode)}" data-req-id="${esc(r.id)}">નવી પાસકી જનરેટ કરો</button></td>
+        </tr>`).join("")
+    : `<tr><td colspan="4" style="text-align:center;color:#6b7280;">કોઈ રિક્વેસ્ટ નથી.</td></tr>`;
 
-  // Render panchayats
-  const pTbody = document.getElementById("panchayatsTbody");
-  pTbody.innerHTML = panchayats.length
-    ? panchayats
-        .map((p) => {
-          const pillClass =
-            p.status === "active"
-              ? "pill-active"
-              : p.status === "disabled"
-              ? "pill-disabled"
-              : "pill-pending";
-          return `
-            <tr>
-              <td><strong>${esc(p.lgdCode)}</strong></td>
-              <td>${esc(p.name)}</td>
-              <td>તા. ${esc(p.taluka)}, જિ. ${esc(p.district)}</td>
-              <td>${esc(p.email)}</td>
-              <td><span class="pill ${pillClass}">${esc(p.status)}</span></td>
-              <td>
-                <div class="action-row">
-                  ${p.status === "pending" ? `<button type="button" class="btn-success" data-act="approve" data-lgd="${esc(p.lgdCode)}">Approve & Passkey</button>` : ""}
-                  <button type="button" class="btn-primary" data-act="passkey" data-lgd="${esc(p.lgdCode)}">Passkey Reset</button>
-                  <button type="button" class="btn-warning" data-act="toggle" data-lgd="${esc(p.lgdCode)}">${p.status === "disabled" ? "ચાલુ કરો" : "બંધ કરો"}</button>
-                  <button type="button" class="btn-secondary" data-act="email" data-lgd="${esc(p.lgdCode)}">Email Update</button>
-                  <button type="button" class="btn-danger" data-act="delete" data-lgd="${esc(p.lgdCode)}">Delete</button>
-                </div>
-              </td>
-            </tr>`;
-        })
-        .join("")
-    : `<tr><td colspan="6" style="text-align:center;color:#6b7280;">કોઈ ગ્રામ પંચાયત નોંધાયેલ નથી.</td></tr>`;
+  document.getElementById("panchayatsTbody").innerHTML = filteredP.length
+    ? filteredP.map((p) => {
+        const pillClass = p.status === "active" ? "pill-active" : p.status === "disabled" ? "pill-disabled" : "pill-pending";
+        const mailHref = buildMailtoHref(p);
+        return `
+          <tr>
+            <td><strong>${esc(p.lgdCode)}</strong></td>
+            <td>${esc(p.name)}</td>
+            <td>તા. ${esc(p.taluka)}, જિ. ${esc(p.district)}</td>
+            <td>${esc(p.email)}</td>
+            <td><code>${esc(p.currentPasskey || "—")}</code></td>
+            <td><span class="pill ${pillClass}">${esc(p.status)}</span></td>
+            <td>
+              <div class="action-row">
+                ${p.status === "pending" ? `<button type="button" class="btn-success" data-act="approve" data-lgd="${esc(p.lgdCode)}">Approve</button>` : ""}
+                <button type="button" class="btn-primary" data-act="passkey" data-lgd="${esc(p.lgdCode)}">Passkey</button>
+                <a class="btn btn-success" href="${mailHref}" title="ડિફોલ્ટ ઈમેલ એપમાં મોકલો">Email</a>
+                <button type="button" class="btn-secondary" data-copy-lgd="${esc(p.lgdCode)}">Copy Mail</button>
+                <button type="button" class="btn-warning" data-act="toggle" data-lgd="${esc(p.lgdCode)}">${p.status === "disabled" ? "ચાલુ" : "બંધ"}</button>
+                <button type="button" class="btn-secondary" data-act="email" data-lgd="${esc(p.lgdCode)}">Email Edit</button>
+                <button type="button" class="btn-danger" data-act="delete" data-lgd="${esc(p.lgdCode)}">Delete</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join("")
+    : `<tr><td colspan="7" style="text-align:center;color:#6b7280;">કોઈ ગ્રામ પંચાયત નથી.</td></tr>`;
 
-  bindAdminButtons(panchayats);
+  bindRowEvents();
 }
 
-function bindAdminButtons(panchayats) {
-  const byLgd = Object.fromEntries(panchayats.map((p) => [p.lgdCode, p]));
+function bindRowEvents() {
+  const byLgd = Object.fromEntries(allPanchayats.map((p) => [p.lgdCode, p]));
 
   document.querySelectorAll("[data-act]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const type = btn.dataset.act;
       const p = byLgd[btn.dataset.lgd];
-      if (!p) return;
-      openActionModal({ type, lgdCode: p.lgdCode, panchayat: p });
+      if (p) openActionModal({ type: btn.dataset.act, lgdCode: p.lgdCode, panchayat: p });
     });
   });
 
   document.querySelectorAll("[data-req-passkey]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const lgdCode = btn.dataset.reqPasskey;
-      const reqId = btn.dataset.reqId;
-      const p = byLgd[lgdCode] || { lgdCode, name: lgdCode, email: "" };
-      openActionModal({ type: "passkey", lgdCode, reqId, panchayat: p });
+      const p = byLgd[lgdCode] || { lgdCode, name: lgdCode, email: "", currentPasskey: "" };
+      openActionModal({ type: "passkey", lgdCode, reqId: btn.dataset.reqId, panchayat: p });
+    });
+  });
+
+  document.querySelectorAll("[data-copy-lgd]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const p = byLgd[btn.dataset.copyLgd];
+      if (!p) return;
+      const text = `LGD: ${p.lgdCode}\nPanchayat: ${p.name}\nPasskey: ${p.currentPasskey || "—"}`;
+      await navigator.clipboard.writeText(text);
+      showToast(`${p.name} ની ઈમેલ/પાસકી વિગત કોપી થઈ.`);
     });
   });
 }
 
 function openActionModal(action) {
   pendingAction = action;
-  const modal = document.getElementById("adminActionModal");
-  const title = document.getElementById("actionModalTitle");
-  const desc = document.getElementById("actionModalDesc");
-  const emailGroup = document.getElementById("emailInputGroup");
-  const emailInput = document.getElementById("modalEmailInput");
-  const resBox = document.getElementById("passkeyResultBox");
-  const mailtoBtn = document.getElementById("btnMailtoLink");
-  const copyBtn = document.getElementById("btnCopyMailText");
-  const confirmBtn = document.getElementById("btnConfirmAction");
-
   document.getElementById("verifyAdminCode").value = "";
-  resBox.classList.add("hidden");
-  mailtoBtn.classList.add("hidden");
-  copyBtn.classList.add("hidden");
-  confirmBtn.classList.remove("hidden");
-  emailGroup.classList.add("hidden");
+  document.getElementById("passkeyResultBox").classList.add("hidden");
+  document.getElementById("emailInputGroup").classList.toggle("hidden", action.type !== "email");
+  if (action.type === "email") document.getElementById("modalEmailInput").value = action.panchayat.email || "";
 
-  const { type, panchayat } = action;
-  if (type === "approve") {
-    title.textContent = "રજીસ્ટ્રેશન એપ્રોવ અને પાસકી બનાવો";
-    desc.textContent = `${panchayat.name} (LGD: ${panchayat.lgdCode}) ને એપ્રોવ કરીને નવી પાસકી જનરેટ કરવી છે?`;
-  } else if (type === "passkey") {
-    title.textContent = "નવી પાસકી જનરેટ કરો";
-    desc.textContent = `${panchayat.name} (LGD: ${panchayat.lgdCode}) માટે નવી પાસકી બનાવવી છે?`;
-  } else if (type === "toggle") {
-    const nextState = panchayat.status === "disabled" ? "ચાલુ (Active)" : "બંધ (Disabled)";
-    title.textContent = "એક્સેસ સ્થિતિ બદલો";
-    desc.textContent = `${panchayat.name} નો એક્સેસ ${nextState} કરવો છે?`;
-  } else if (type === "email") {
-    title.textContent = "ઈમેલ આઈડી અપડેટ કરો";
-    desc.textContent = `${panchayat.name} (LGD: ${panchayat.lgdCode}) નું નવું ઈમેલ આઈડી દાખલ કરો.`;
-    emailGroup.classList.remove("hidden");
-    emailInput.value = panchayat.email || "";
-  } else if (type === "delete") {
-    title.textContent = "ગ્રામ પંચાયત ડિલીટ કરો";
-    desc.textContent = `ચેતવણી: ${panchayat.name} (LGD: ${panchayat.lgdCode}) નો રેકોર્ડ કાયમ માટે ડિલીટ થશે.`;
-  }
-
-  modal.classList.remove("hidden");
+  const titles = {
+    approve: "રજીસ્ટ્રેશન એપ્રોવ અને પાસકી બનાવો",
+    passkey: "નવી પાસકી જનરેટ કરો",
+    toggle: "એક્સેસ સ્થિતિ બદલો",
+    email: "ઈમેલ આઈડી અપડેટ કરો",
+    delete: "ગ્રામ પંચાયત ડિલીટ કરો"
+  };
+  document.getElementById("actionModalTitle").textContent = titles[action.type] || "કન્ફર્મેશન";
+  document.getElementById("actionModalDesc").textContent = `${action.panchayat.name} (LGD: ${action.lgdCode}) માટે કન્ફર્મ કરો.`;
+  document.getElementById("adminActionModal").classList.remove("hidden");
 }
 
 document.getElementById("btnCancelAction").addEventListener("click", () => {
@@ -218,11 +254,8 @@ document.getElementById("btnCancelAction").addEventListener("click", () => {
 
 document.getElementById("btnConfirmAction").addEventListener("click", async () => {
   if (!pendingAction) return;
-  const codeVal = document.getElementById("verifyAdminCode").value.trim();
-  const inputHash = await sha256(codeVal);
-  if (inputHash !== adminHashCache) {
-    return showToast("કન્ફર્મેશન માટે એડમિન કોડ ખોટો છે.", "error");
-  }
+  const codeHash = await sha256(document.getElementById("verifyAdminCode").value.trim());
+  if (codeHash !== adminHashCache) return showToast("કન્ફર્મેશન માટે એડમિન કોડ ખોટો છે.", "error");
 
   const { type, lgdCode, reqId, panchayat } = pendingAction;
   const pRef = doc(db, "panchayats", lgdCode);
@@ -230,49 +263,20 @@ document.getElementById("btnConfirmAction").addEventListener("click", async () =
   if (type === "approve" || type === "passkey") {
     const rawPasskey = generatePasskey(8);
     const passkeyHash = await sha256(rawPasskey);
-    await setDoc(
-      pRef,
-      { status: "active", passkeyHash, passkeyUpdatedAt: serverTimestamp() },
-      { merge: true }
-    );
-    if (reqId) {
-      await deleteDoc(doc(db, "requests", reqId));
-    }
-
-    const subject = encodeURIComponent(`ઠરાવ બુક — ${panchayat.name} ગ્રામ પંચાયત પાસકી`);
-    const bodyText =
-      `નમસ્તે,\n\n${panchayat.name} ગ્રામ પંચાયત (LGD Code: ${lgdCode}) માટે 'ઠરાવ બુક' ની પાસકી તૈયાર છે:\n\n` +
-      `LGD કોડ: ${lgdCode}\nપાસકી (Passkey): ${rawPasskey}\n\nકૃપા કરીને આ પાસકી સુરક્ષિત રાખશો.`;
-    lastGeneratedMailText = bodyText;
-
-    const mailtoLink = document.getElementById("btnMailtoLink");
-    mailtoLink.href = `mailto:${encodeURIComponent(panchayat.email || "")}?subject=${subject}&body=${encodeURIComponent(bodyText)}`;
-    mailtoLink.classList.remove("hidden");
-
-    const copyBtn = document.getElementById("btnCopyMailText");
-    copyBtn.classList.remove("hidden");
-
-    const resBox = document.getElementById("passkeyResultBox");
-    resBox.innerHTML = `<strong>નવી પાસકી:</strong> <code>${esc(rawPasskey)}</code><br/><small>હવે નીચેના 'ઈમેલ એપમાં ખોલો (mailto)' બટનથી સીધો ઈમેલ મોકલી શકો છો.</small>`;
-    resBox.classList.remove("hidden");
-    document.getElementById("btnConfirmAction").classList.add("hidden");
-    showToast("પાસકી જનરેટ થઈ ગઈ છે.");
-    await loadAdminData();
-    return;
-  }
-
-  if (type === "toggle") {
-    const nextStatus = panchayat.status === "disabled" ? "active" : "disabled";
-    await setDoc(pRef, { status: nextStatus }, { merge: true });
-    showToast(`એક્સેસ ${nextStatus} કરવામાં આવ્યું.`);
+    await setDoc(pRef, { status: "active", passkeyHash, currentPasskey: rawPasskey, passkeyUpdatedAt: serverTimestamp() }, { merge: true });
+    if (reqId) await deleteDoc(doc(db, "requests", reqId));
+    showToast(`નવી પાસકી (${rawPasskey}) સેવ થઈ. હવે ટેબલના Email બટનથી મોકલી શકો છો.`);
+  } else if (type === "toggle") {
+    await setDoc(pRef, { status: panchayat.status === "disabled" ? "active" : "disabled" }, { merge: true });
+    showToast("એક્સેસ સ્થિતિ અપડેટ થઈ.");
   } else if (type === "email") {
-    const newEmail = document.getElementById("modalEmailInput").value.trim();
-    if (!newEmail) return showToast("કૃપા કરીને માન્ય ઈમેલ આઈડી લખો.", "error");
-    await setDoc(pRef, { email: newEmail }, { merge: true });
+    const email = document.getElementById("modalEmailInput").value.trim();
+    if (!email) return showToast("ઈમેલ આઈડી જરૂરી છે.", "error");
+    await setDoc(pRef, { email }, { merge: true });
     showToast("ઈમેલ અપડેટ થઈ ગયું.");
   } else if (type === "delete") {
     await deleteDoc(pRef);
-    showToast("ગ્રામ પંચાયત ડિલીટ થઈ ગઈ.");
+    showToast("ગ્રામ પંચાયત ડિલીટ થઈ.");
   }
 
   document.getElementById("adminActionModal").classList.add("hidden");
@@ -280,15 +284,6 @@ document.getElementById("btnConfirmAction").addEventListener("click", async () =
   await loadAdminData();
 });
 
-document.getElementById("btnCopyMailText").addEventListener("click", async () => {
-  await navigator.clipboard.writeText(lastGeneratedMailText);
-  showToast("ઈમેલ મેસેજ કોપી થઈ ગયો.");
-});
-
 function esc(s = "") {
-  return String(s)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+  return String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
