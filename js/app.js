@@ -130,6 +130,11 @@ document.getElementById("tabSamanyasabha").addEventListener("click", () => switc
 
 async function switchSabha(sabha) {
   currentSabha = sabha;
+  editingId = null;
+  document.getElementById("singleCopyPrintArea").innerHTML = "";
+  document.getElementById("searchResultsSection").classList.add("hidden");
+  closeModal("copyTharavModal");
+
   document.body.classList.toggle("theme-gramsabha", sabha === "gramsabha");
   document.body.classList.toggle("theme-samanyasabha", sabha === "samanyasabha");
   document.getElementById("tabGramsabha").classList.toggle("active", sabha === "gramsabha");
@@ -441,10 +446,13 @@ document.getElementById("btnPrintCopy").addEventListener("click", () => {
   setTimeout(() => document.body.classList.remove("printing-single-copy"), 500);
 });
 document.getElementById("btnPrintMeeting").addEventListener("click", () => {
+  document.getElementById("singleCopyPrintArea").innerHTML = "";
   document.body.classList.remove("printing-single-copy");
   window.print();
 });
-
+window.addEventListener("afterprint", () => {
+  document.body.classList.remove("printing-single-copy");
+});
 async function renderCopyPreview() {
   const y = document.getElementById("copyYear").value;
   const mId = document.getElementById("copyMeetingId").value;
