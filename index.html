@@ -28,13 +28,14 @@
           <label for="loginLgd">LGD કોડ *</label>
           <input type="text" id="loginLgd" required placeholder="દા.ત. 123456" />
         </div>
-       <div class="form-group">
+        <div class="form-group">
           <label for="loginPasskey">પાસકી (Passkey) *</label>
           <div style="display:flex;gap:6px;align-items:center;">
             <input type="password" id="loginPasskey" required placeholder="એડમિન દ્વારા મળેલ પાસકી" style="flex:1;" />
             <button type="button" id="btnTogglePasskey" class="btn-secondary" aria-label="પાસકી બતાવો અથવા છુપાવો" style="padding:9px 12px;">👁️</button>
           </div>
         </div>
+        <button type="submit" class="btn-primary" style="width:100%;">લોગિન કરો</button>
       </form>
 
       <!-- ૨. રજીસ્ટ્રેશન રિક્વેસ્ટ (જિલ્લો -> તાલુકો -> ગ્રામ પંચાયત + LGD + Email + T&C) -->
@@ -51,7 +52,7 @@
             <option value="">પહેલા જિલ્લો પસંદ કરો</option>
           </select>
         </div>
-       <div class="form-group">
+        <div class="form-group">
           <label for="regPanchayat">ગ્રામ પંચાયત *</label>
           <select id="regPanchayat" required disabled>
             <option value="">પહેલા તાલુકો પસંદ કરો</option>
