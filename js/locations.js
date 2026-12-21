@@ -31,66 +31,51 @@ window.LOCATION_DATA = {
   "સુરત": { "બારડોલી": [], "ચોર્યાસી": [], "કામરેજ": [], "મહુવા": [], "માંડવી": [], "માંગરોળ": [], "ઓલપાડ": [], "પલસાણા": [], "સુરત શહેર": [], "ઉમરપાડા": [] },
   "સુરેન્દ્રનગર": { "ચોટીલા": [], "ચુડા": [], "દસાડા": [], "ધ્રાંગધ્રા": [], "લખતર": [], "લીંબડી": [], "મૂળી": [], "સાયલા": [], "થાનગઢ": [], "વઢવાણ": [] },
   "તાપી": { "ડોલવણ": [], "કુકરમુંડા": [], "નિઝર": [], "સોનગઢ": [], "ઉચ્છલ": [], "વાલોડ": [], "વ્યારા": [] },
-  "વડોદરા": { "ડભોઈ": [], "DESAR": [], "કરજણ": [], "પાદરા": [], "સાવલી": [], "સિનોર": [], "વડોદરા": [], "વાઘોડિયા": [] },
+  "વડોદરા": { "ડભોઈ": [], "ડેસર": [], "કરજણ": [], "પાદરા": [], "સાવલી": [], "સિનોર": [], "વડોદરા": [], "વાઘોડિયા": [] },
   "વલસાડ": { "ધરમપુર": [], "કપરાડા": [], "પારડી": [], "ઉમરગામ": [], "વાપી": [], "વલસાડ": [] }
 };
 
-async function loadGujaratLgdVillages(jsonUrl = "data/gujarat-lgd.json") {
-  try {
-    const res = await fetch(jsonUrl);
-    if (!res.ok) return;
-    const data = await res.json(); // { [district]: { [taluka]: [villageNames...] } }
-    Object.entries(data).forEach(([dist, talukas]) => {
-      window.LOCATION_DATA[dist] = Object.assign({}, window.LOCATION_DATA[dist] || {}, talukas);
-    });
-  } catch (_) {
-    // Fallback to built-in districts/talukas
-  }
-}
-
-function initLocationDropdowns(districtId, talukaId, panchayatId) {
+function initLocationDropdowns(districtId, talukaId, panchayatId = null) {
   const districtSel = document.getElementById(districtId);
   const talukaSel = document.getElementById(talukaId);
-  const panchayatSel = document.getElementById(panchayatId);
-  if (!districtSel || !talukaSel || !panchayatSel) return;
+  const panchayatEl = panchayatId ? document.getElementById(panchayatId) : null;
+  if (!districtSel || !talukaSel) return;
 
-  const renderDistricts = () => {
-    districtSel.innerHTML = '<option value="">જિલ્લો પસંદ કરો</option>';
-    Object.keys(window.LOCATION_DATA).sort().forEach((dist) => {
-      const opt = document.createElement("option");
-      opt.value = dist;
-      opt.textContent = dist;
-      districtSel.appendChild(opt);
-    });
-  };
+  const districts = Object.keys(window.LOCATION_DATA).sort((a, b) => a.localeCompare(b, "gu"));
+  districtSel.innerHTML = '<option value="">જિલ્લો પસંદ કરો</option>';
+  districts.forEach((dist) => {
+    const opt = document.createElement("option");
+    opt.value = dist;
+    opt.textContent = dist;
+    districtSel.appendChild(opt);
+  });
 
-  renderDistricts();
-  loadGujaratLgdVillages().then(renderDistricts);
+  talukaSel.innerHTML = '<option value="">પહેલા જિલ્લો પસંદ કરો</option>';
+  talukaSel.disabled = true;
+
+  if (panchayatEl && panchayatEl.tagName === "SELECT") {
+    panchayatEl.disabled = false;
+  }
 
   districtSel.addEventListener("change", () => {
     talukaSel.innerHTML = '<option value="">તાલુકો પસંદ કરો</option>';
-    panchayatSel.innerHTML = '<option value="">પહેલા તાલુકો પસંદ કરો</option>';
-    panchayatSel.disabled = true;
     const talukas = window.LOCATION_DATA[districtSel.value];
-    if (!talukas) return (talukaSel.disabled = true);
-    Object.keys(talukas).sort().forEach((tal) => {
-      const opt = document.createElement("option");
-      opt.value = tal;
-      opt.textContent = tal;
-      talukaSel.appendChild(opt);
-    });
+    if (!talukas) {
+      talukaSel.disabled = true;
+      return;
+    }
+    Object.keys(talukas)
+      .sort((a, b) => a.localeCompare(b, "gu"))
+      .forEach((tal) => {
+        const opt = document.createElement("option");
+        opt.value = tal;
+        opt.textContent = tal;
+        talukaSel.appendChild(opt);
+      });
     talukaSel.disabled = false;
   });
-
-  talukaSel.addEventListener("change", () => {
-    panchayatSel.innerHTML = '<option value="">ગ્રામ પંચાયત પસંદ કરો</option>';
-    const list = window.LOCATION_DATA[districtSel.value]?.[talukaSel.value] || [];
-    list.forEach((gp) => {
-      const opt = document.createElement("option");
-      opt.value = gp;
-      opt.textContent = gp;
-      panchayatSel.appendChild(opt);
-    });
-    panchayatSel.disabled = list.length === 0;
-  });
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+  initLocationDropdowns("regDistrict", "regTaluka", "regPanchayat");
+});
