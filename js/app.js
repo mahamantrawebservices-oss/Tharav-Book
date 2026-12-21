@@ -463,9 +463,9 @@ async function renderCopyPreview() {
   const found = snap.docs.map((d) => d.data()).find((t) => String(t.tharavNo) === no);
   if (!found) return (prev.innerHTML = "ઠરાવ મળ્યો નથી.");
   const m = meetingsCache.find((x) => x.id === mId);
- prev.innerHTML = `
+prev.innerHTML = `
     <div class="print-gp-header print-gp-header--with-logo">
-      <img src="assets/logo.jpg" alt="ગ્રામ પંચાયત લોગો" class="print-gp-logo" />
+      <img src="logo.png" alt="ગ્રામ પંચાયત લોગો" class="print-gp-logo" />
       <div class="print-gp-header-text">
         <strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>
         તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}
