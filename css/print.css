@@ -70,6 +70,20 @@
     display: block !important;
   }
 
+  #singleCopyPrintArea {
+    display: none !important;
+  }
+
+  body.printing-single-copy #meetingSection,
+  body.printing-single-copy #emptyState,
+  body.printing-single-copy #searchResultsSection {
+    display: none !important;
+  }
+
+  body.printing-single-copy #singleCopyPrintArea {
+    display: block !important;
+  }
+
   .container {
     max-width: 100% !important;
     margin: 0 !important;
