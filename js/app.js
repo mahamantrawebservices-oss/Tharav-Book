@@ -43,10 +43,10 @@ const escapeAttr = (s = "") => escapeHtml(s).replaceAll("'", "&#39;");
 
 function showToast(msg, type = "info") {
   statusToast.textContent = msg;
-  statusToast.className = `alert alert-${type === "error" ? "error" : "info"} no-print`;
+  statusToast.className = `alert alert-${type === "error" ? "error" : "info"} floating-toast no-print`;
   statusToast.classList.remove("hidden");
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => statusToast.classList.add("hidden"), 4500);
+  showToast._t = setTimeout(() => statusToast.classList.add("hidden"), 3500);
 }
 
 const sabhaLabel = () => (currentSabha === "gramsabha" ? "ગ્રામસભા" : "સામાન્ય સભા");
