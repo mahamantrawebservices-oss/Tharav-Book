@@ -89,19 +89,31 @@ forms.login.addEventListener("submit", async (e) => {
 // Registration Request
 forms.register.addEventListener("submit", async (e) => {
   e.preventDefault();
- const district = document.getElementById("regDistrict").value;
-  const taluka = document.getElementById("regTaluka").value;
-  const selGp = document.getElementById("regPanchayat").value;
-  const customGp = document.getElementById("regPanchayatCustom")?.value.trim();
-  const name = selGp === "__OTHER__" ? customGp : selGp;
+
+  const district = document.getElementById("regDistrict").value.trim();
+  const taluka = document.getElementById("regTaluka").value.trim();
+  const gpEl = document.getElementById("regPanchayat");
+  const customGpEl = document.getElementById("regPanchayatCustom");
+
+  const rawName =
+    gpEl?.tagName === "SELECT" && gpEl.value === "__OTHER__"
+      ? (customGpEl?.value || "")
+      : (gpEl?.value || "");
+  const name = rawName.trim();
 
   const lgdCode = document.getElementById("regLgd").value.trim();
   const email = document.getElementById("regEmail").value.trim();
 
-if (!name) {
-    return showAuthMessage("કૃપા કરીને ગ્રામ પંચાયત પસંદ કરો અથવા નામ લખો.", "error");
+  if (!district || !taluka) {
+    return showMessage("કૃપા કરીને જિલ્લો અને તાલુકો પસંદ કરો.", "error");
   }
-  
+  if (!name) {
+    return showMessage("કૃપા કરીને ગ્રામ પંચાયતનું નામ લખો.", "error");
+  }
+  if (!lgdCode || !email) {
+    return showMessage("કૃપા કરીને LGD કોડ અને ઈમેલ આઈડી લખો.", "error");
+  }
+
   try {
     const existing = await getDoc(doc(db, "panchayats", lgdCode));
     if (existing.exists()) {
@@ -121,6 +133,7 @@ if (!name) {
     });
 
     forms.register.reset();
+    customGpEl?.classList.add("hidden");
     showMessage(
       "રજીસ્ટ્રેશન રિક્વેસ્ટ સફળતાપૂર્વક મોકલાઈ ગઈ છે. એડમિન એપ્રોવલ પછી તમને પાસકી મળશે.",
       "info"
@@ -129,7 +142,6 @@ if (!name) {
     showMessage("રજીસ્ટ્રેશન ભૂલ: " + err.message, "error");
   }
 });
-
 // Forget Passkey Request
 forms.forgot.addEventListener("submit", async (e) => {
   e.preventDefault();
