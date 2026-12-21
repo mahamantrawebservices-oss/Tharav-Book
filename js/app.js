@@ -51,6 +51,22 @@ function showToast(msg, type = "info") {
   showToast._t = setTimeout(() => statusToast.classList.add("hidden"), 4500);
 }
 
+function sabhaLabel() {
+  return currentSabha === "gramsabha" ? "ગ્રામસભા" : "સામાન્ય સભા";
+}
+
+function buildPreambleText(meeting) {
+  return `આથી આજ રોજ તારીખ ${meeting?.date || ""}, વાર ${meeting?.day || ""} અને સમય ${meeting?.time || ""} ના રોજ ${meeting?.chairRole || ""} ${meeting?.chairName || ""} ના અધ્યક્ષસ્થાને ${sabhaLabel()} યોજાય, જેમાં કોરમ થવાથી સભાની કાર્યવાહી શરૂ કરવામાં આવી.`;
+}
+
+function formatApprovalQuote(t) {
+  if (t.approvalType === "majority") {
+    return `"ઠરાવ બહુમતીથી મંજૂર" (<span class="vote-for">▲ તરફેણ: ${t.votesFor || 0}</span> | <span class="vote-against">▼ વિરુદ્ધ: ${t.votesAgainst || 0}</span>)`;
+  }
+  return `"ઠરાવ સર્વાનુમતે મંજૂર"`;
+}
+
+
 function buildDefaultTharavs(sabhaType) {
   if (sabhaType === "gramsabha") {
     return [
