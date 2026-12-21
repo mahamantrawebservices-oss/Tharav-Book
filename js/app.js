@@ -66,6 +66,12 @@ function formatApprovalQuote(t) {
   return `"ઠરાવ સર્વાનુમતે મંજૂર"`;
 }
 
+function cleanExpenseFooterNote(note = "") {
+  return String(note)
+    .replace(/ઠરાવ\s*સર્વાનુમતે\s*મંજૂર\.?/g, "")
+    .replace(/ઠરાવ\s*બહુમતીથી\s*મંજૂર\.?/g, "")
+    .trim();
+}
 
 function buildDefaultTharavs(sabhaType) {
   if (sabhaType === "gramsabha") {
@@ -79,7 +85,7 @@ function buildDefaultTharavs(sabhaType) {
         isDefault: true,
         muddoTitle: "ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત",
         detail:
-          "આથી આજ રોજ મળેલ ગ્રામસભામાં ગત સભાની કાર્યવાહીનોંધ વિગતે વંચાણે લેવામાં આવી. જેમાં કોઈ પ્રશ્ન કે સવાલ ના હોવાથી ગત સભાની કાર્યવાહીનોંધને આજની સભામાં બહાલી આપવામાં આવે છે. ઠરાવ સર્વાનુમતે મંજૂર.",
+          "આથી આજ રોજ મળેલ ગ્રામસભામાં ગત સભાની કાર્યવાહીનોંધ વિગતે વંચાણે લેવામાં આવી. જેમાં કોઈ પ્રશ્ન કે સવાલ ના હોવાથી ગત સભાની કાર્યવાહીનોંધને આજની સભામાં બહાલી આપવામાં આવે છે.",
         approvalType: "unanimous",
         votesFor: 0,
         votesAgainst: 0,
@@ -99,7 +105,7 @@ function buildDefaultTharavs(sabhaType) {
       isDefault: true,
       muddoTitle: "ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત",
       detail:
-        "આથી આજ રોજ મળેલ સામાન્ય સભામાં ગત સભાની કાર્યવાહીનોંધને વિગતે વંચાણે લેવામાં આવી. જેમાં કોઈ પ્રશ્ન ના હોવાથી ગત સભાની કાર્યવાહીનોંધને આજની સભામાં બહાલી આપવામાં આવે છે. ઠરાવ સર્વાનુમતે મંજૂર.",
+        "આથી આજ રોજ મળેલ સામાન્ય સભામાં ગત સભાની કાર્યવાહીનોંધને વિગતે વંચાણે લેવામાં આવી. જેમાં કોઈ પ્રશ્ન ના હોવાથી ગત સભાની કાર્યવાહીનોંધને આજની સભામાં બહાલી આપવામાં આવે છે.",
       approvalType: "unanimous",
       votesFor: 0,
       votesAgainst: 0,
@@ -117,7 +123,7 @@ function buildDefaultTharavs(sabhaType) {
       detail:
         "આથી આજ રોજ મળેલ સામાન્ય સભામાં ગત સામાન્ય સભાથી લઈને આજની સામાન્ય સભા સુધી તે દરમિયાન થયેલ તમામ ખર્ચો નીચે મુજબ છે અને જેને આજની સભાની અંદર વિગતે વંચાણે લેવામાં આવ્યા. થયેલ ખર્ચો એ ગ્રામ પંચાયત દ્વારા આપવામાં આવતી સુવિધાઓ અને ગ્રામ પંચાયતના વહીવટને આધીન હોય ખર્ચો યોગ્ય અને વ્યાજબી હોય. આજની સભામાં નિમ્નલિખિત તમામ ખર્ચો મંજૂર કરવામાં આવે છે.",
       footerNote:
-        "ઉપરોક્ત તમામ ખર્ચો વિગતવાર ચર્ચા વિચારણા અને અંતે આજની સભામાં તેને મંજૂર કરી બહાલી આપવામાં આવે છે. ઠરાવ સર્વાનુમતે મંજૂર.",
+        "ઉપરોક્ત તમામ ખર્ચો વિગતવાર ચર્ચા વિચારણા અને અંતે આજની સભામાં તેને મંજૂર કરી બહાલી આપવામાં આવે છે.",
       approvalType: "unanimous",
       votesFor: 0,
       votesAgainst: 0,
@@ -253,16 +259,24 @@ async function selectMeeting(year, meetingId) {
   const isOpen = meeting.status === "open";
   meetingBanner.innerHTML = `
     <div>
-      <strong>${currentSabha === "gramsabha" ? "ગ્રામસભા" : "સામાન્ય સભા"}</strong> — તારીખ: <strong>${meeting.date}</strong> (${meeting.day}, સમય: ${meeting.time})<br/>
-      અધ્યક્ષ: <strong>${meeting.chairRole} — ${meeting.chairName}</strong>
+      <strong>${escapeHtml(sabhaLabel())}</strong> — તારીખ: <strong>${escapeHtml(meeting.date)}</strong> (${escapeHtml(meeting.day)}, સમય: ${escapeHtml(meeting.time)})<br/>
+      અધ્યક્ષ: <strong>${escapeHtml(meeting.chairRole)} — ${escapeHtml(meeting.chairName)}</strong>
     </div>
     <div>
       <span class="badge ${isOpen ? "badge-open" : "badge-closed"}">${isOpen ? "ખુલ્લી સભા (Editable)" : "બંધ સભા (Read-Only)"}</span>
     </div>
   `;
 
-  document.getElementById("printPreamble").textContent =
-    `આથી આજ રોજ ${session.name} ગ્રામ પંચાયતની ${currentSabha === "gramsabha" ? "ગ્રામસભા" : "સામાન્ય સભા"} તારીખ ${meeting.date}, વાર ${meeting.day} અને સમય ${meeting.time} ના રોજ ${meeting.chairRole} ${meeting.chairName} ના અધ્યક્ષસ્થાને યોજવામાં આવી. જેમાં કોરમ થવાથી સભાની કાર્યવાહી શરૂ કરવામાં આવી.`;
+  document.getElementById("printPreamble").innerHTML = `
+    <div class="print-gp-header">
+      <strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>
+      તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}
+    </div>
+    <div class="print-copy-heading">
+      તારીખ ${escapeHtml(meeting.date)} ની ${escapeHtml(sabhaLabel())}ની કાર્યવાહી નોંધ
+    </div>
+    <p style="font-size:13px;">${escapeHtml(buildPreambleText(meeting))}</p>
+  `;
 
   document.getElementById("btnAddTharav").disabled = !isOpen;
   document.getElementById("btnSaveAll").disabled = !isOpen;
@@ -284,10 +298,7 @@ function renderTharavs(isOpen) {
     const box = document.createElement("div");
     box.className = `tharav-box ${t.parentId ? "sub-tharav" : ""} ${isCancelled ? "cancelled-overlay" : ""}`;
 
-    const voteText =
-      t.approvalType === "majority"
-        ? `બહુમતીથી મંજૂર (<span class="vote-for">▲ તરફેણ: ${t.votesFor || 0}</span> | <span class="vote-against">▼ વિરુદ્ધ: ${t.votesAgainst || 0}</span>)`
-        : "સર્વાનુમતે મંજૂર";
+    const voteText = `<div class="approval-quote">${formatApprovalQuote(t)}</div>`;
 
     let expensesHtml = "";
     if (t.type === "expense") {
@@ -309,7 +320,7 @@ function renderTharavs(isOpen) {
           <tfoot><tr><td colspan="2" style="text-align:right;"><strong>કુલ ખર્ચ</strong></td><td><strong>₹${total.toLocaleString("en-IN")}</strong></td></tr></tfoot>
         </table>
         ${isEditing ? `<button type="button" class="btn-secondary no-print" data-add-exp="${t.id}">+ ખર્ચ લીટી ઉમેરો</button>` : ""}
-        <p style="margin-top:8px;">${escapeHtml(t.footerNote || "")}</p>
+        <p style="margin-top:8px;">${escapeHtml(cleanExpenseFooterNote(t.footerNote || ""))}</p>
       `;
     }
 
@@ -353,7 +364,7 @@ function renderTharavs(isOpen) {
             : `<p style="margin:0 0 8px;">${escapeHtml(t.detail)}</p>`
         }
         ${expensesHtml}
-        <div style="margin-top:8px;font-size:13px;">${voteText}</div>
+        ${voteText}
         ${isCancelled ? `<div class="cancelled-stamp">ઠરાવ રદ કરેલ છે (ઠરાવ નં. ${escapeHtml(t.cancelled.byRefNo)} મુજબ)</div>` : ""}
       </div>
     `;
@@ -490,7 +501,7 @@ async function saveCurrentMeetingTharavs() {
     await setDoc(ref, { ...t, updatedAt: serverTimestamp() });
   }
   editingId = null;
-  showToast("બધા ઠરાવો સફળતાપૂર્વક સેવ થઈ ગયા.");
+  showToast("સક્સેસફુલી સેવ થયેલ છે.");
   const cur = meetingsCache.find((m) => m.id === currentMeetingId);
   renderTharavs(cur?.status === "open");
 }
@@ -675,14 +686,17 @@ async function renderCopyPreview() {
 
   const m = meetingsCache.find((x) => x.id === mId);
   prev.innerHTML = `
-    <div style="text-align:center;border-bottom:1px solid #ccc;padding-bottom:6px;">
-      <strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}
+    <div class="print-gp-header">
+      <strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>
+      તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}
     </div>
-    <p style="font-size:13px;">
-      આથી આજ રોજ તારીખ ${m?.date || ""} (${m?.day || ""}) સમય ${m?.time || ""} ના રોજ ${m?.chairRole || ""} ${m?.chairName || ""} ના અધ્યક્ષસ્થાને સભા યોજાઈ, જેમાં કોરમ થવાથી કાર્યવાહી શરૂ કરવામાં આવી.
-    </p>
+    <div class="print-copy-heading">
+      તારીખ ${escapeHtml(m?.date || "")} ની ${escapeHtml(sabhaLabel())}ના ઠરાવ નંબર ${escapeHtml(found.tharavNo)} ની નકલ
+    </div>
+    <p style="font-size:13px;">${escapeHtml(buildPreambleText(m))}</p>
     <p><strong>મુદ્દા નં. ${escapeHtml(found.muddoNo)}:</strong> ${escapeHtml(found.muddoTitle)}</p>
     <p><strong>ઠરાવ નં. ${escapeHtml(found.tharavNo)}:</strong> ${escapeHtml(found.detail)}</p>
+    <div class="approval-quote">${formatApprovalQuote(found)}</div>
     ${found.cancelled ? `<div class="cancelled-stamp">ઠરાવ રદ કરેલ છે</div>` : ""}
   `;
 }
