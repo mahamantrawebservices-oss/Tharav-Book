@@ -465,7 +465,7 @@ async function renderCopyPreview() {
   const m = meetingsCache.find((x) => x.id === mId);
 prev.innerHTML = `
     <div class="print-gp-header print-gp-header--with-logo">
-      <img src="logo.png" alt="ગ્રામ પંચાયત લોગો" class="print-gp-logo" />
+     <img src="logo.png" alt="ગ્રામ પંચાયત લોગો" class="print-gp-logo" width="64" height="64" />
       <div class="print-gp-header-text">
         <strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>
         તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}
