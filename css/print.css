@@ -153,19 +153,24 @@
 
   .signature-grid {
     display: flex !important;
-    justify-content: space-between;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: flex-end !important;
+    gap: 32px;
     margin-top: 48px;
     page-break-inside: avoid;
     break-inside: avoid;
   }
 
   .signature-grid > div {
-    width: 42%;
+    flex: 1 1 0;
+    max-width: 45%;
     text-align: center;
   }
 
   .sig-line {
     border-top: 1px solid #000;
     margin-bottom: 6px;
+    width: 100%;
   }
 }
