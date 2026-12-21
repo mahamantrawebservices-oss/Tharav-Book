@@ -345,7 +345,7 @@ async function saveCurrentMeetingTharavs() {
     await setDoc(doc(db, "panchayats", session.lgdCode, currentSabha, currentYear, "meetings", currentMeetingId, "tharavs", docSafeId(t.id)), { ...t, updatedAt: serverTimestamp() });
   }
   editingId = null;
-  showToast("સેવ સક્સેસફુલી");
+  showToast("Successfully saved");
   const cur = meetingsCache.find((m) => m.id === currentMeetingId);
   renderTharavs(cur?.status === "open");
 }
