@@ -463,9 +463,17 @@ async function renderCopyPreview() {
   const found = snap.docs.map((d) => d.data()).find((t) => String(t.tharavNo) === no);
   if (!found) return (prev.innerHTML = "ઠરાવ મળ્યો નથી.");
   const m = meetingsCache.find((x) => x.id === mId);
-  prev.innerHTML = `
-    <div class="print-gp-header"><strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}</div>
-    <div class="print-copy-heading">તારીખ ${escapeHtml(m?.date || "")} ની ${escapeHtml(sabhaLabel())}ના ઠરાવ નંબર ${escapeHtml(found.tharavNo)} ની નકલ</div>
+ prev.innerHTML = `
+    <div class="print-gp-header print-gp-header--with-logo">
+      <img src="assets/logo.jpg" alt="ગ્રામ પંચાયત લોગો" class="print-gp-logo" />
+      <div class="print-gp-header-text">
+        <strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>
+        તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}
+      </div>
+    </div>
+    <div class="print-copy-heading">
+      તારીખ ${escapeHtml(m?.date || "")} ની ${escapeHtml(sabhaLabel())}ના ઠરાવ નંબર ${escapeHtml(found.tharavNo)} ની નકલ
+    </div>
     <p style="font-size:13px;">${escapeHtml(buildPreambleText(m))}</p>
     <p><strong>મુદ્દા નં. ${escapeHtml(found.muddoNo)}:</strong> ${escapeHtml(found.muddoTitle)}</p>
     <p><strong>ઠરાવ નં. ${escapeHtml(found.tharavNo)}:</strong> ${escapeHtml(found.detail)}</p>
