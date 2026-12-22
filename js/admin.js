@@ -1,4 +1,4 @@
-// js/admin.js (Row-level mailto button + Filter counts + Current passkey column)
+// js/admin.js (Row-level mailto button + Filter counts + Txn ID & Date/Time + Current passkey column)
 import { db } from "./firebase-config.js";
 import {
   collection, doc, getDoc, getDocs, setDoc, deleteDoc, serverTimestamp
@@ -24,6 +24,19 @@ function generatePasskey(length = 8) {
   const arr = new Uint32Array(length);
   crypto.getRandomValues(arr);
   return Array.from(arr, (n) => chars[n % chars.length]).join("");
+}
+
+function formatTxnDateTime(ts) {
+  if (!ts) return "—";
+  const d = typeof ts.toDate === "function" ? ts.toDate() : new Date(ts);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
 }
 
 function buildMailtoHref(p) {
@@ -88,7 +101,7 @@ const fStatus = document.getElementById("admFilterStatus");
 function populateAdminDistricts() {
   const dists = Array.from(
     new Set([...Object.keys(window.LOCATION_DATA || {}), ...allPanchayats.map((p) => p.district).filter(Boolean)])
-  ).sort();
+  ).sort((a, b) => a.localeCompare(b, "gu"));
   fDistrict.innerHTML = '<option value="">બધા જિલ્લા</option>' + dists.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
 }
 
@@ -104,7 +117,7 @@ fDistrict.addEventListener("change", () => {
       ...Object.keys((window.LOCATION_DATA && window.LOCATION_DATA[d]) || {}),
       ...allPanchayats.filter((p) => p.district === d).map((p) => p.taluka).filter(Boolean)
     ])
-  ).sort();
+  ).sort((a, b) => a.localeCompare(b, "gu"));
   fTaluka.innerHTML += talukas.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
   fTaluka.disabled = false;
   renderFilteredTables();
@@ -172,13 +185,18 @@ function renderFilteredTables() {
   document.getElementById("panchayatsTbody").innerHTML = filteredP.length
     ? filteredP.map((p) => {
         const pillClass = p.status === "active" ? "pill-active" : p.status === "disabled" ? "pill-disabled" : "pill-pending";
-        const mailHref = buildMailtoHref(p);
+        const txnLabel = p.transactionId
+          ? `<code>${esc(p.transactionId)}</code>${p.paymentAmount ? `<br/><small style="color:#6b7280;">₹${esc(p.paymentAmount)}</small>` : ""}`
+          : "—";
+        const dtLabel = esc(formatTxnDateTime(p.paymentSubmittedAt || p.createdAt));
         return `
           <tr>
             <td><strong>${esc(p.lgdCode)}</strong></td>
             <td>${esc(p.name)}</td>
             <td>તા. ${esc(p.taluka)}, જિ. ${esc(p.district)}</td>
             <td>${esc(p.email)}</td>
+            <td>${txnLabel}</td>
+            <td style="white-space:nowrap;">${dtLabel}</td>
             <td><code>${esc(p.currentPasskey || "—")}</code></td>
             <td><span class="pill ${pillClass}">${esc(p.status)}</span></td>
             <td>
@@ -194,7 +212,7 @@ function renderFilteredTables() {
             </td>
           </tr>`;
       }).join("")
-    : `<tr><td colspan="7" style="text-align:center;color:#6b7280;">કોઈ ગ્રામ પંચાયત નથી.</td></tr>`;
+    : `<tr><td colspan="9" style="text-align:center;color:#6b7280;">કોઈ ગ્રામ પંચાયત નથી.</td></tr>`;
 
   bindRowEvents();
 }
@@ -221,7 +239,7 @@ function bindRowEvents() {
     btn.addEventListener("click", async () => {
       const p = byLgd[btn.dataset.copyLgd];
       if (!p) return;
-      const text = `LGD: ${p.lgdCode}\nPanchayat: ${p.name}\nPasskey: ${p.currentPasskey || "—"}`;
+      const text = `LGD: ${p.lgdCode}\nPanchayat: ${p.name}\nTxn ID: ${p.transactionId || "—"}\nPasskey: ${p.currentPasskey || "—"}`;
       await navigator.clipboard.writeText(text);
       showToast(`${p.name} ની ઈમેલ/પાસકી વિગત કોપી થઈ.`);
     });
@@ -254,8 +272,9 @@ function openActionModal(action) {
     email: "ઈમેલ આઈડી અપડેટ કરો",
     delete: "ગ્રામ પંચાયત ડિલીટ કરો"
   };
+  const txnInfo = action.panchayat.transactionId ? ` | Txn ID: ${action.panchayat.transactionId}` : "";
   document.getElementById("actionModalTitle").textContent = titles[action.type] || "કન્ફર્મેશન";
-  document.getElementById("actionModalDesc").textContent = `${action.panchayat.name} (LGD: ${action.lgdCode}) માટે કન્ફર્મ કરો.`;
+  document.getElementById("actionModalDesc").textContent = `${action.panchayat.name} (LGD: ${action.lgdCode}${txnInfo}) માટે કન્ફર્મ કરો.`;
   document.getElementById("adminActionModal").classList.remove("hidden");
 }
 
