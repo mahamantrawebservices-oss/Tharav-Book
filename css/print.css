@@ -63,6 +63,29 @@
   margin-bottom: 4px;
 }
 
+.signature-grid {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 36px;
+  width: 100%;
+  margin-top: 40px;
+}
+
+.signature-grid > div {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+}
+
+.sig-line {
+  border-top: 1px solid #000;
+  width: 100%;
+  height: 1px;
+  margin: 0 auto 6px;
+}
+
 .print-only {
   display: none;
 }
@@ -151,22 +174,26 @@
     font-size: 16pt !important;
   }
 
-.signature-grid {
+  #printSignatures.signature-grid,
+  .print-only.signature-grid,
+  .signature-grid {
     display: flex !important;
     flex-direction: row !important;
     justify-content: space-between !important;
     align-items: flex-end !important;
     width: 100% !important;
-    gap: 36px !important;
+    gap: 40px !important;
     margin-top: 48px !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 
+  #printSignatures.signature-grid > div,
+  .print-only.signature-grid > div,
   .signature-grid > div {
-    flex: 0 0 46% !important;
-    width: 46% !important;
-    max-width: 46% !important;
+    flex: 0 0 45% !important;
+    width: 45% !important;
+    max-width: 45% !important;
     text-align: center !important;
     float: none !important;
   }
