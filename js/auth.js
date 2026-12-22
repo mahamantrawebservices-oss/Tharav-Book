@@ -19,10 +19,43 @@ const forms = {
 };
 const msgBox = document.getElementById("authMessage");
 
+// QR Payment Gate Elements
+const qrModal = document.getElementById("qrPaymentModal");
+const regFields = document.getElementById("regFields");
+const regTxnId = document.getElementById("regTxnId");
+const modalTxnInput = document.getElementById("modalTxnInput");
+const regPaymentStatus = document.getElementById("regPaymentStatus");
+
 function showMessage(text, type = "info") {
   msgBox.textContent = text;
   msgBox.className = `alert alert-${type === "error" ? "error" : "info"}`;
   msgBox.classList.remove("hidden");
+}
+
+function openQrModal() {
+  if (!qrModal) return;
+  if (modalTxnInput && regTxnId) {
+    modalTxnInput.value = regTxnId.value.trim();
+  }
+  qrModal.classList.remove("hidden");
+}
+
+function closeQrModal() {
+  qrModal?.classList.add("hidden");
+}
+
+function resetRegistrationPaymentGate() {
+  if (regTxnId) regTxnId.value = "";
+  if (modalTxnInput) modalTxnInput.value = "";
+  if (regFields) regFields.disabled = true;
+  if (regPaymentStatus) {
+    regPaymentStatus.textContent = "પહેલા ₹800 પેમેન્ટ અને Transaction ID દાખલ કરો.";
+  }
+  const talukaSel = document.getElementById("regTaluka");
+  if (talukaSel) {
+    talukaSel.innerHTML = '<option value="">પહેલા જિલ્લો પસંદ કરો</option>';
+    talukaSel.disabled = true;
+  }
 }
 
 tabButtons.forEach((btn) => {
@@ -33,7 +66,30 @@ tabButtons.forEach((btn) => {
       form.classList.toggle("hidden", key !== target);
     });
     msgBox.classList.add("hidden");
+
+    if (target === "register" && !regTxnId?.value.trim()) {
+      openQrModal();
+    } else {
+      closeQrModal();
+    }
   });
+});
+
+document.getElementById("btnOpenQrModal")?.addEventListener("click", openQrModal);
+document.getElementById("btnCloseQrModal")?.addEventListener("click", closeQrModal);
+
+document.getElementById("btnConfirmTxnToForm")?.addEventListener("click", () => {
+  const txn = modalTxnInput?.value.trim() || "";
+  if (txn.length < 6) {
+    return showMessage("કૃપા કરીને માન્ય ટ્રાન્ઝેક્શન ID (ઓછામાં ઓછા 6 અક્ષર) દાખલ કરો.", "error");
+  }
+  if (regTxnId) regTxnId.value = txn;
+  if (regFields) regFields.disabled = false;
+  if (regPaymentStatus) {
+    regPaymentStatus.textContent = `Transaction ID: ${txn} (₹800 પેમેન્ટ — 24 કલાકમાં ચકાસણી)`;
+  }
+  msgBox.classList.add("hidden");
+  closeQrModal();
 });
 
 // SHA-256 hash helper (passkey comparison માટે)
@@ -86,10 +142,11 @@ forms.login.addEventListener("submit", async (e) => {
   }
 });
 
-// Registration Request
+// Registration Request (QR + Transaction ID પછી જ સબમિટ)
 forms.register.addEventListener("submit", async (e) => {
   e.preventDefault();
 
+  const transactionId = regTxnId?.value.trim() || "";
   const district = document.getElementById("regDistrict").value.trim();
   const taluka = document.getElementById("regTaluka").value.trim();
   const gpEl = document.getElementById("regPanchayat");
@@ -104,6 +161,10 @@ forms.register.addEventListener("submit", async (e) => {
   const lgdCode = document.getElementById("regLgd").value.trim();
   const email = document.getElementById("regEmail").value.trim();
 
+  if (!transactionId) {
+    openQrModal();
+    return showMessage("પહેલા ₹800 QR પેમેન્ટ કરીને ટ્રાન્ઝેક્શન ID દાખલ કરો.", "error");
+  }
   if (!district || !taluka) {
     return showMessage("કૃપા કરીને જિલ્લો અને તાલુકો પસંદ કરો.", "error");
   }
@@ -126,6 +187,9 @@ forms.register.addEventListener("submit", async (e) => {
       name,
       lgdCode,
       email,
+      paymentAmount: 800,
+      transactionId,
+      paymentSubmittedAt: serverTimestamp(),
       status: "pending",
       passkeyHash: "",
       setupStartDate: "",
@@ -134,14 +198,16 @@ forms.register.addEventListener("submit", async (e) => {
 
     forms.register.reset();
     customGpEl?.classList.add("hidden");
+    resetRegistrationPaymentGate();
     showMessage(
-      "રજીસ્ટ્રેશન રિક્વેસ્ટ સફળતાપૂર્વક મોકલાઈ ગઈ છે. એડમિન એપ્રોવલ પછી તમને પાસકી મળશે.",
+      "રજીસ્ટ્રેશન રિક્વેસ્ટ અને Transaction ID મોકલાઈ ગયા છે. 24 કલાકમાં ચકાસણી બાદ પાસકી મળશે.",
       "info"
     );
   } catch (err) {
     showMessage("રજીસ્ટ્રેશન ભૂલ: " + err.message, "error");
   }
 });
+
 // Forget Passkey Request
 forms.forgot.addEventListener("submit", async (e) => {
   e.preventDefault();
