@@ -38,41 +38,51 @@
         <button type="submit" class="btn-primary" style="width:100%;">લોગિન કરો</button>
       </form>
 
-      <!-- ૨. રજીસ્ટ્રેશન રિક્વેસ્ટ (જિલ્લો -> તાલુકો -> ગ્રામ પંચાયત + LGD + Email + T&C) -->
+     <!-- ૨. રજીસ્ટ્રેશન રિક્વેસ્ટ -->
       <form id="registerForm" class="auth-form hidden">
-        <div class="form-group">
-          <label for="regDistrict">જિલ્લો *</label>
-          <select id="regDistrict" required>
-            <option value="">જિલ્લો પસંદ કરો</option>
-          </select>
+        <div class="alert alert-info" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="regPaymentStatus">પહેલા ₹800 પેમેન્ટ અને Transaction ID દાખલ કરો.</span>
+          <button type="button" id="btnOpenQrModal" class="btn-warning">QR કોડ જુઓ (₹800)</button>
         </div>
-        <div class="form-group">
-          <label for="regTaluka">તાલુકો *</label>
-          <select id="regTaluka" required disabled>
-            <option value="">પહેલા જિલ્લો પસંદ કરો</option>
-          </select>
-        </div>
-       <div class="form-group">
-          <label for="regPanchayat">ગ્રામ પંચાયત *</label>
-          <input type="text" id="regPanchayat" required placeholder="દા.ત. પોપીપુર અથવા પોપીપુર ગ્રુપ" />
-        </div>
-        <div class="form-group">
-          <label for="regLgd">LGD કોડ *</label>
-          <input type="text" id="regLgd" required placeholder="ગ્રામ પંચાયતનો LGD કોડ" />
-        </div>
-        <div class="form-group">
-          <label for="regEmail">ઈમેલ આઈડી *</label>
-          <input type="email" id="regEmail" required placeholder="panchayat@example.com" />
-        </div>
-        <div class="form-group checkbox-row">
-          <input type="checkbox" id="regTerms" required />
-          <label for="regTerms" style="margin:0;font-weight:400;">
-            હું નિયમો અને શરતો (Terms & Conditions) સાથે સંમત છું અને એડમિન એપ્રોવલ પછી જ પાસકી મળશે તે સમજું છું.
-          </label>
-        </div>
-        <button type="submit" class="btn-success" style="width:100%;">રજીસ્ટ્રેશન રિક્વેસ્ટ મોકલો</button>
-      </form>
 
+        <fieldset id="regFields" disabled style="border:none;padding:0;margin:0;">
+          <div class="form-group">
+            <label for="regTxnId">ટ્રાન્ઝેક્શન ID (Transaction ID / UTR) *</label>
+            <input type="text" id="regTxnId" required readonly placeholder="QR પોપઅપમાંથી ભરાશે" />
+          </div>
+          <div class="form-group">
+            <label for="regDistrict">જિલ્લો *</label>
+            <select id="regDistrict" required>
+              <option value="">જિલ્લો પસંદ કરો</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="regTaluka">તાલુકો *</label>
+            <select id="regTaluka" required disabled>
+              <option value="">પહેલા જિલ્લો પસંદ કરો</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="regPanchayat">ગ્રામ પંચાયત *</label>
+            <input type="text" id="regPanchayat" required placeholder="દા.ત. વાડોલા" />
+          </div>
+          <div class="form-group">
+            <label for="regLgd">LGD કોડ *</label>
+            <input type="text" id="regLgd" required placeholder="ગ્રામ પંચાયતનો LGD કોડ" />
+          </div>
+          <div class="form-group">
+            <label for="regEmail">ઈમેલ આઈડી *</label>
+            <input type="email" id="regEmail" required placeholder="panchayat@example.com" />
+          </div>
+          <div class="form-group checkbox-row">
+            <input type="checkbox" id="regTerms" required />
+            <label for="regTerms" style="margin:0;font-weight:400;">
+              હું નિયમો અને શરતો સાથે સંમત છું અને ₹800 પેમેન્ટ ચકાસ્યા પછી (24 કલાકમાં) પાસકી મળશે.
+            </label>
+          </div>
+          <button type="submit" class="btn-success" style="width:100%;">રજીસ્ટ્રેશન રિક્વેસ્ટ મોકલો</button>
+        </fieldset>
+      </form>
       <!-- ૩. ફોરગેટ પાસકી રિક્વેસ્ટ -->
       <form id="forgotForm" class="auth-form hidden">
         <div class="form-group">
