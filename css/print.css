@@ -151,26 +151,30 @@
     font-size: 16pt !important;
   }
 
-  .signature-grid {
+.signature-grid {
     display: flex !important;
     flex-direction: row !important;
     justify-content: space-between !important;
     align-items: flex-end !important;
-    gap: 32px;
-    margin-top: 48px;
-    page-break-inside: avoid;
-    break-inside: avoid;
+    width: 100% !important;
+    gap: 36px !important;
+    margin-top: 48px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 
   .signature-grid > div {
-    flex: 1 1 0;
-    max-width: 45%;
-    text-align: center;
+    flex: 0 0 46% !important;
+    width: 46% !important;
+    max-width: 46% !important;
+    text-align: center !important;
+    float: none !important;
   }
 
   .sig-line {
-    border-top: 1px solid #000;
-    margin-bottom: 6px;
-    width: 100%;
+    border-top: 1px solid #000 !important;
+    width: 100% !important;
+    height: 1px !important;
+    margin: 0 auto 6px !important;
   }
 }
