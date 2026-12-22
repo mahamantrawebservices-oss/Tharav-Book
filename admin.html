@@ -1,4 +1,4 @@
-<!-- admin.html (મુખ્ય ફેરફારો સાથે) -->
+<!-- admin.html -->
 <!DOCTYPE html>
 <html lang="gu">
 <head>
@@ -7,7 +7,7 @@
   <title>ઠરાવ બુક — એડમિન પેનલ</title>
   <link rel="stylesheet" href="css/style.css" />
   <style>
-    .admin-wrap { max-width: 1260px; margin: 24px auto; padding: 0 16px 40px; }
+    .admin-wrap { max-width: 1320px; margin: 24px auto; padding: 0 16px 40px; }
     .admin-top, .panel {
       background: #fff; border: 1px solid var(--border); border-radius: 10px;
       padding: 16px; margin-bottom: 16px;
@@ -22,11 +22,11 @@
       border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; font-size: 13px;
     }
     .panel { overflow-x: auto; }
-    table.admin-table { width: 100%; border-collapse: collapse; min-width: 980px; }
+    table.admin-table { width: 100%; border-collapse: collapse; min-width: 1180px; }
     table.admin-table th, table.admin-table td {
       border: 1px solid #e5e7eb; padding: 8px 10px; font-size: 13px; vertical-align: middle;
     }
-    table.admin-table th { background: #f3f4f6; }
+    table.admin-table th { background: #f3f4f6; white-space: nowrap; }
     .action-row { display: flex; flex-wrap: wrap; gap: 5px; }
     .pill { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; display: inline-block; }
     .pill-pending { background: #fef3c7; color: #92400e; }
@@ -62,7 +62,7 @@
     <div class="admin-top">
       <div>
         <h2 style="margin:0;">ઠરાવ બુક — એડમિન કંટ્રોલ પેનલ</h2>
-        <small style="color:#6b7280;">ફિલ્ટર, LGD & પાસકી, સીધું Email બટન અને કન્ફર્મેશન કંટ્રોલ</small>
+        <small style="color:#6b7280;">ફિલ્ટર, પેમેન્ટ/UTR ચકાસણી, LGD & પાસકી, સીધું Email બટન અને કન્ફર્મેશન કંટ્રોલ</small>
       </div>
       <div style="display:flex;gap:8px;">
         <button type="button" id="btnRefreshAdmin" class="btn-primary">રીફ્રેશ</button>
@@ -116,6 +116,8 @@
             <th>ગ્રામ પંચાયત</th>
             <th>તાલુકો / જિલ્લો</th>
             <th>ઈમેલ</th>
+            <th>Transaction ID</th>
+            <th>Date &amp; Time</th>
             <th>હાલની પાસકી</th>
             <th>સ્થિતિ</th>
             <th>બટનો</th>
