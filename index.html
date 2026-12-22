@@ -116,5 +116,23 @@
       btn.textContent = isHidden ? "🙈" : "👁️";
     });
   </script>
+<div id="qrPaymentModal" class="modal-backdrop hidden" style="position:fixed;inset:0;background:rgba(15,23,42,0.65);display:grid;place-items:center;z-index:50;padding:16px;">
+    <div style="background:#fff;max-width:420px;width:100%;border-radius:12px;padding:20px;text-align:center;">
+      <h3 style="margin-top:0;">₹800 રજીસ્ટ્રેશન પેમેન્ટ QR</h3>
+      <img src="payment-qr.jpg" alt="₹800 UPI QR Code" style="width:220px;height:220px;object-fit:contain;margin:0 auto 10px;display:block;" />
+      <p style="font-size:13px;color:#374151;margin:0 0 12px;">
+        આ QR પર <strong>₹800</strong> પેમેન્ટ કરો. પેમેન્ટ બાદ <strong>Transaction ID / UTR</strong> દાખલ કરો; બેંક એપથી કન્ફર્મ થયા પછી <strong>24 કલાકમાં</strong> પાસકી મળશે.
+      </p>
+      <div class="form-group" style="text-align:left;">
+        <label for="modalTxnInput">ટ્રાન્ઝેક્શન ID *</label>
+        <input type="text" id="modalTxnInput" placeholder="દા.ત. 635612345678" />
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" id="btnCloseQrModal" class="btn-secondary">બંધ કરો</button>
+        <button type="button" id="btnConfirmTxnToForm" class="btn-success">ID દાખલ કરી ફોર્મ ખોલો</button>
+      </div>
+    </div>
+  </div>
+  
 </body>
 </html>
