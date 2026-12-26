@@ -284,6 +284,49 @@
       box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
       text-align: center;
     }
+
+    .info-circle-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #38bdf8;
+  background: #0f172a;
+  color: #38bdf8;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+.info-modal-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 86vh;
+  overflow: hidden;
+}
+.info-modal-body {
+  overflow-y: auto;
+  padding-right: 6px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.info-modal-body h4 {
+  margin: 14px 0 6px;
+  color: #0f172a;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 4px;
+}
+.info-modal-body ul {
+  margin: 4px 0 10px 18px;
+}
+.info-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+  margin-top: 10px;
+}
   </style>
 </head>
 <body>
@@ -299,9 +342,10 @@
       </div>
     </div>
     <div class="topbar-right">
-      <button type="button" id="btnHelpSupport" class="help-circle-btn" title="ટેકનિકલ હેલ્પ / સપોર્ટ">?</button>
-      <button type="button" id="btnLogout" class="btn-danger">લોગ આઉટ</button>
-    </div>
+  <button type="button" id="btnInfoGuide" class="info-circle-btn" title="પોર્ટલ માર્ગદર્શિકા / Info">i</button>
+  <button type="button" id="btnHelpSupport" class="help-circle-btn" title="ટેકનિકલ હેલ્પ / સપોર્ટ">?</button>
+  <button type="button" id="btnLogout" class="btn-danger">લોગ આઉટ</button>
+</div>
   </header>
 
   <main class="container">
@@ -500,5 +544,72 @@
 
   <script src="js/tharav-templates.js"></script>
   <script type="module" src="js/app.js"></script>
+
+
+
+<!-- Info Guide Modal -->
+<div id="infoModal" class="modal-backdrop hidden no-print">
+  <div class="modal-card info-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <h3 style="margin:0;">ઠરાવ બુક — ઉપયોગ માર્ગદર્શિકા (Info)</h3>
+      <button type="button" class="btn-secondary" data-close="infoModal">બંધ કરો</button>
+    </div>
+
+    <div class="info-modal-body">
+      <h4>1. ગ્રામસભા અને સામાન્ય સભાની પસંદગી</h4>
+      <ul>
+        <li>ગ્રામસભા અને સામાન્ય સભા બંને અલગ-અલગ સભાઓ છે. નવી બેઠક બનાવતા પહેલાં ટોપબારમાંથી <strong>ગ્રામસભા</strong> અથવા <strong>સામાન્ય સભા</strong> ટેબ પસંદ કરો.</li>
+      </ul>
+
+      <h4>2. નવી સભા બનાવતા પહેલાં કોરમની તૈયારી</h4>
+      <ul>
+        <li>સભા શરૂ કરતા પહેલાં કોરમની માહિતી હાથ પર રાખવી, જેથી સભા બનાવતી વખતે તરત ભરી શકાય.</li>
+        <li><strong>ગ્રામસભા:</strong> હાજર પદાધિકારી, અધિકારી, ગ્રામજનો (કોરમ: 50+) અને કર્મચારીની સંખ્યા નોંધવી.</li>
+        <li><strong>સામાન્ય સભા:</strong> કુલ સભ્યો અને હાજર સભ્યોની સંખ્યા (કોરમ: 1/3) નોંધવી.</li>
+      </ul>
+
+      <h4>3. જૂની સભા બંધ કર્યા બાદ નવી સભા</h4>
+      <ul>
+        <li>જો અગાઉની સભા ખુલ્લી હોય તો પહેલાં કન્ફર્મેશન સાથે <strong>જૂની સભા બંધ કરશો</strong> તો જ નવી સભા બની શકશે.</li>
+      </ul>
+
+      <h4>4. ઠરાવના નમૂના, એડિટ અને સેવ</h4>
+      <ul>
+        <li><strong>નમૂનો</strong> બટન પર ક્લિક કરીને વર્તમાન સભા (ગ્રામસભા / સામાન્ય સભા) મુજબના અલગ-અલગ નમૂના સિલેક્ટ કરી શકો છો.</li>
+        <li>નમૂનામાં જરૂરી ફેરફાર/એડિટ કરીને ઠરાવ સેવ કરો.</li>
+        <li>પોર્ટલની <strong>જમણી બાજુ નીચે આવેલ “સેવ કરો”</strong> બટન ગમે ત્યારે ક્લિક કરવાથી ઠરાવની માહિતી સેવ થઈ જશે.</li>
+      </ul>
+
+      <h4>5. ઠરાવ રદ કરવાની પ્રક્રિયા</h4>
+      <ul>
+        <li>બંધ થયેલ સભામાં જે ઠરાવ રદ કરવો હોય તેના <strong>“રદ કરો”</strong> બટન પર ક્લિક કરો.</li>
+        <li>પોપઅપમાં રદ કરવાનો ઠરાવ નંબર, કયા ઠરાવની મંજૂરીથી રદ થાય છે તે નંબર અને <strong>કારણ / નોંધ</strong> લખો.</li>
+        <li>કન્ફર્મ કર્યા બાદ ઠરાવ પર રદ થયાનો સ્ટેમ્પ અને કારણ/નોંધ ઠરાવની નીચે તથા નકલમાં દેખાશે.</li>
+        <li>પોપઅપ હટાવવું હોય ત્યારે ભૂલ ન થાય તે માટે <strong>“બંધ કરો”</strong> બટન અથવા પોપઅપની બહાર ક્લિક કરવું.</li>
+      </ul>
+
+      <h4>6. સભા PDF / પ્રિન્ટ અને ઠરાવની નકલ</h4>
+      <ul>
+        <li>આખી સભાની PDF / પ્રિન્ટ માટે <strong>“સભા PDF / પ્રિન્ટ”</strong> બટન વાપરો.</li>
+        <li>ચોક્કસ ઠરાવની નકલ, પ્રિન્ટ અને ડાઉનલોડ માટે <strong>“ઠરાવની નકલ”</strong> બટન પર ક્લિક કરો.</li>
+      </ul>
+
+      <h4>7. પાસવર્ડ / પાસકી ભૂલી જાઓ ત્યારે શું કરવું?</h4>
+      <ul>
+        <li>લોગિન પેજ પરથી ફોરગેટ પાસકી રિક્વેસ્ટ મોકલો અથવા એડમિન/સંચાલકનો સંપર્ક કરીને LGD કોડ મુજબ નવી પાસકી જનરેટ કરાવી લો.</li>
+      </ul>
+
+      <h4>8. ટેકનિકલ સપોર્ટ</h4>
+      <ul>
+        <li>પોર્ટલના ટેકનિકલ પ્રશ્નો માટે ઉપરના <strong>“?” (ક્વેશ્ચન માર્ક)</strong> બટન પર ક્લિક કરીને અમારા ઈમેલ આઈડી પર સંપર્ક કરી શકો છો.</li>
+      </ul>
+    </div>
+
+    <div class="info-modal-footer">
+      <button type="button" class="btn-primary" data-close="infoModal">બંધ કરો</button>
+    </div>
+  </div>
+</div>
+  
 </body>
 </html>
