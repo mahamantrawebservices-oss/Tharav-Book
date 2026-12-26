@@ -586,6 +586,10 @@ function renderTharavs(isOpen) {
             <button type="button" class="rte-btn" data-cmd="justifyCenter">≡ Center</button>
             <button type="button" class="rte-btn" data-cmd="justifyRight">≡ Right</button>
             <button type="button" class="rte-btn" data-cmd="insertTable">⊞ ટેબલ</button>
+            <button type="button" class="rte-btn" data-cmd="addRow">+ Row</button>
+            <button type="button" class="rte-btn" data-cmd="delRow">- Row</button>
+            <button type="button" class="rte-btn" data-cmd="addCol">+ Col</button>
+            <button type="button" class="rte-btn" data-cmd="delCol">- Col</button>
             <button type="button" class="rte-btn" data-cmd="removeFormat">Clear</button>
           </div>
           <div id="editDetail_${escapeAttr(t.id)}" contenteditable="true" class="rte-editor" data-edit-detail="${escapeAttr(t.id)}">${renderRichOrPlainHtml(t.detail)}</div>
