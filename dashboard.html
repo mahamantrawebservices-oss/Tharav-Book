@@ -136,7 +136,6 @@
       gap: 12px !important;
       text-align: left !important;
     }
-
     #copyPreview .print-gp-logo,
     .print-gp-logo {
       width: 64px !important;
@@ -146,7 +145,6 @@
       object-fit: contain !important;
       flex: 0 0 64px !important;
     }
-
     #copyPreview .print-gp-header-text,
     .print-gp-header-text {
       flex: 1 1 auto !important;
@@ -233,6 +231,22 @@
       padding: 20px;
       box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
     }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .attendance-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .attendance-box h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
     .search-results {
       background: #fff;
       border: 1px solid var(--primary);
@@ -240,7 +254,6 @@
       padding: 14px;
       margin-bottom: 16px;
     }
-    /* Darker distinct Sabha backgrounds */
     body.theme-gramsabha { background: #f472b6; }
     body.theme-samanyasabha { background: #60a5fa; }
     body.printing-single-copy .container > :not(#singleCopyPrintArea) { display: none !important; }
@@ -255,7 +268,6 @@
       .floating-save-btn, .no-print { display: none !important; }
       body.theme-gramsabha, body.theme-samanyasabha { background: #fff !important; }
     }
-
     #statusToast.floating-toast {
       position: fixed !important;
       right: 22px !important;
@@ -273,7 +285,6 @@
       text-align: center;
     }
   </style>
-  
 </head>
 <body>
   <header class="topbar no-print">
@@ -337,7 +348,6 @@
     <div id="singleCopyPrintArea" class="print-only"></div>
   </main>
 
-  <!-- Floating Save Button -->
   <button type="button" id="btnFloatingSave" class="btn-success floating-save-btn no-print">💾 સેવ કરો</button>
 
   <!-- Help / Support Modal -->
@@ -377,7 +387,7 @@
     </div>
   </div>
 
-  <!-- Setup, New Meeting, Close Meeting, Cancel Tharav Modals (same IDs as before) -->
+  <!-- Setup Modal -->
   <div id="setupModal" class="modal-backdrop hidden no-print">
     <div class="modal-card">
       <h3 style="margin-top:0;">પ્રારંભિક સેટઅપ — ઠરાવ બુક</h3>
@@ -387,23 +397,49 @@
     </div>
   </div>
 
+  <!-- New Meeting Modal (with Quorum & Attendance) -->
   <div id="newMeetingModal" class="modal-backdrop hidden no-print">
     <div class="modal-card">
       <h3 style="margin-top:0;">નવી સભા બનાવો</h3>
       <form id="newMeetingForm">
-        <div class="form-group"><label for="mtgDate">સભાની તારીખ *</label><input type="date" id="mtgDate" required /></div>
-        <div class="form-group">
-          <label for="mtgDay">વાર *</label>
-          <select id="mtgDay" required>
-            <option>સોમવાર</option><option>મંગળવાર</option><option>બુધવાર</option><option>ગુરુવાર</option><option>શુક્રવાર</option><option>શનિવાર</option><option>રવિવાર</option>
-          </select>
-        </div>
-        <div class="form-group"><label for="mtgTime">સમય *</label><input type="time" id="mtgTime" required /></div>
-        <div class="form-group">
-          <label for="mtgChairRole">અધ્યક્ષ સ્થાન *</label>
-          <select id="mtgChairRole" required><option>સરપંચશ્રી</option><option>ઉપસરપંચશ્રી</option><option>અન્ય સભ્ય</option></select>
+        <div class="grid-2">
+          <div class="form-group"><label for="mtgDate">સભાની તારીખ *</label><input type="date" id="mtgDate" required /></div>
+          <div class="form-group">
+            <label for="mtgDay">વાર *</label>
+            <select id="mtgDay" required>
+              <option>સોમવાર</option><option>મંગળવાર</option><option>બુધવાર</option><option>ગુરુવાર</option><option>શુક્રવાર</option><option>શનિવાર</option><option>રવિવાર</option>
+            </select>
+          </div>
+          <div class="form-group"><label for="mtgTime">સમય *</label><input type="time" id="mtgTime" required /></div>
+          <div class="form-group">
+            <label for="mtgChairRole">અધ્યક્ષ સ્થાન *</label>
+            <select id="mtgChairRole" required><option>સરપંચશ્રી</option><option>ઉપસરપંચશ્રી</option><option>અન્ય સભ્ય</option></select>
+          </div>
         </div>
         <div class="form-group"><label for="mtgChairName">અધ્યક્ષનું નામ *</label><input type="text" id="mtgChairName" required /></div>
+
+        <!-- ગ્રામસભા હાજરી (કોરમ: ≥ 50 ગ્રામજનો) -->
+        <div id="gramAttendanceBox" class="attendance-box hidden">
+          <h4>ગ્રામસભા હાજરી વિગત (કોરમ: ઓછામાં ઓછા 50 ગ્રામજનો)</h4>
+          <div class="grid-2">
+            <div class="form-group"><label for="attPadadhikari">હાજર પદાધિકારી *</label><input type="number" id="attPadadhikari" min="0" value="0" /></div>
+            <div class="form-group"><label for="attAdhikari">હાજર અધિકારી *</label><input type="number" id="attAdhikari" min="0" value="0" /></div>
+            <div class="form-group"><label for="attGramjano">હાજર ગ્રામજનો *</label><input type="number" id="attGramjano" min="0" value="0" /></div>
+            <div class="form-group"><label for="attKarmchari">હાજર કર્મચારી *</label><input type="number" id="attKarmchari" min="0" value="0" /></div>
+          </div>
+          <div id="gramQuorumStatus" class="alert alert-info" style="margin:0;">કોરમ સ્થિતિ: 0 / 50 ગ્રામજનો</div>
+        </div>
+
+        <!-- સામાન્ય સભા હાજરી (કોરમ: 1/3 સભ્યો) -->
+        <div id="samanyaAttendanceBox" class="attendance-box hidden">
+          <h4>સામાન્ય સભા હાજરી વિગત (કોરમ: કુલ સભ્યોના 1/3)</h4>
+          <div class="grid-2">
+            <div class="form-group"><label for="totalMembers">કુલ સભ્યો *</label><input type="number" id="totalMembers" min="1" placeholder="દા.ત. 12" /></div>
+            <div class="form-group"><label for="presentMembers">હાજર સભ્યો *</label><input type="number" id="presentMembers" min="0" value="0" /></div>
+          </div>
+          <div id="samanyaQuorumStatus" class="alert alert-info" style="margin:0;">કોરમ સ્થિતિ: 1/3 જરૂરી</div>
+        </div>
+
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button type="button" class="btn-secondary" data-close="newMeetingModal">રદ કરો</button>
           <button type="submit" class="btn-success">સભા બનાવો</button>
@@ -412,11 +448,18 @@
     </div>
   </div>
 
+  <!-- Close Meeting Modal (with Mandatory Confirmation) -->
   <div id="closeMeetingModal" class="modal-backdrop hidden no-print">
     <div class="modal-card">
       <h3 style="margin-top:0;color:#b91c1c;">અગાઉની સભા ખુલ્લી છે — પહેલા બંધ કરો</h3>
       <p id="closeMeetingInfo"></p>
       <div id="lastTharavPreview" class="alert alert-info"></div>
+      <div class="form-group checkbox-row">
+        <input type="checkbox" id="confirmCloseCheck" />
+        <label for="confirmCloseCheck" style="margin:0;font-weight:600;">
+          હું પુષ્ટિ કરું છું કે આ સભા પૂર્ણ થઈ ગઈ છે અને હું તેને બંધ કરવા માંગુ છું.
+        </label>
+      </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="btn-secondary" data-close="closeMeetingModal">રદ કરો</button>
         <button type="button" id="btnConfirmCloseMeeting" class="btn-danger">હા, સભા બંધ કરો</button>
@@ -424,6 +467,7 @@
     </div>
   </div>
 
+  <!-- Cancel Tharav Modal -->
   <div id="cancelTharavModal" class="modal-backdrop hidden no-print">
     <div class="modal-card">
       <h3 style="margin-top:0;color:#b91c1c;">ઠરાવ રદ (Cancel) કરો</h3>
@@ -439,7 +483,7 @@
     </div>
   </div>
 
-  <!-- Copy Modal WITHOUT bottom permanent preview outside modal -->
+  <!-- Copy Modal -->
   <div id="copyTharavModal" class="modal-backdrop hidden no-print">
     <div class="modal-card">
       <h3 style="margin-top:0;">ઠરાવની નકલ (PDF / પ્રિન્ટ)</h3>
@@ -454,6 +498,7 @@
     </div>
   </div>
 
+  <script src="js/tharav-templates.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
