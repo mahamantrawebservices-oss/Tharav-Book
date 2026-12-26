@@ -16,13 +16,34 @@ let editingId = null;
 let templateTargetId = null; // null = new tharav, string = existing tharav
 let pendingNewMeetingAfterClose = false;
 
-// Editable default templates list (ભવિષ્યમાં અહીં નવા નમૂના ઉમેરી શકો છો)
-const THARAV_TEMPLATES = [
-  { id: "blank", label: "ખાલી નવો ઠરાવ", title: "નવો મુદ્દો", detail: "" },
-  { id: "past_minutes", label: "ગત સભાની કાર્યવાહીનોંધ બહાલી", title: "ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત", detail: "આથી આજ રોજ મળેલ સભામાં ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવામાં આવી અને બહાલી આપવામાં આવે છે." },
-  { id: "expense_approval", label: "થયેલ ખર્ચ મંજૂર કરવા બાબત", title: "થયેલ ખર્ચો મંજૂર કરવા બાબત", detail: "આથી ગત સભાથી આજની સભા સુધી થયેલ ખર્ચો વંચાણે લઈ મંજૂર કરવામાં આવે છે." },
-  { id: "audit_para", label: "ઓડિટ પારા પૂર્તતા બાબત", title: "ઓડિટ પારાની પૂર્તતા કરવા બાબત", detail: "આથી ઓડિટ પારાની જરૂરી પૂર્તતા/જવાબ તૈયાર કરી ઉચ્ચ કક્ષાએ મોકલવા ઠરાવવામાં આવે છે." }
-];
+// Fallback templates (જો js/tharav-templates.js લોડ ન થાય તો)
+const FALLBACK_TEMPLATES_BY_SABHA = {
+  gramsabha: [
+    { id: "gram-blank", label: "ખાલી નવો ઠરાવ", title: "નવો મુદ્દો", detail: "" },
+    { id: "gram-minutes", label: "ગત ગ્રામસભાની કાર્યવાહીનોંધ બહાલી", title: "ગત ગ્રામસભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત", detail: "આથી આજ રોજ મળેલ ગ્રામસભામાં ગત ગ્રામસભાની કાર્યવાહીનોંધ વંચાણે લેવામાં આવી અને બહાલી આપવામાં આવે છે." },
+    { id: "gram-audit", label: "ઓડિટ પારા પૂર્તતા બાબત", title: "ઓડિટ પારાની પૂર્તતા કરવા બાબત", detail: "આથી ઓડિટ પારાની જરૂરી પૂર્તતા/જવાબ તૈયાર કરી ઉચ્ચ કક્ષાએ મોકલવા ઠરાવવામાં આવે છે." }
+  ],
+  samanyasabha: [
+    { id: "sam-blank", label: "ખાલી નવો ઠરાવ", title: "નવો મુદ્દો", detail: "" },
+    { id: "sam-minutes", label: "ગત સામાન્ય સભાની કાર્યવાહીનોંધ બહાલી", title: "ગત સામાન્ય સભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત", detail: "આથી આજ રોજ મળેલ સામાન્ય સભામાં ગત સામાન્ય સભાની કાર્યવાહીનોંધ વંચાણે લેવામાં આવી અને બહાલી આપવામાં આવે છે." },
+    { id: "sam-expense", label: "થયેલ ખર્ચ મંજૂર કરવા બાબત", title: "થયેલ ખર્ચો મંજૂર કરવા બાબત", detail: "આથી ગત સભાથી આજની સભા સુધી થયેલ ખર્ચો વંચાણે લઈ મંજૂર કરવામાં આવે છે." },
+    { id: "sam-audit", label: "ઓડિટ પારા પૂર્તતા બાબત", title: "ઓડિટ પારાની પૂર્તતા કરવા બાબત", detail: "આથી ઓડિટ પારાની જરૂરી પૂર્તતા/જવાબ તૈયાર કરી ઉચ્ચ કક્ષાએ મોકલવા ઠરાવવામાં આવે છે." }
+  ]
+};
+
+function getTemplatesForCurrentSabha() {
+  const key = currentSabha === "gramsabha" ? "gram" : "samanya";
+  const external = window.THARAV_TEMPLATES_BY_MEETING?.[key];
+  if (Array.isArray(external) && external.length) {
+    return external.map((t) => ({
+      id: t.id,
+      label: t.label || t.title || "નમૂનો",
+      title: t.subject || t.title || "નવો મુદ્દો",
+      detail: t.body || t.detail || ""
+    }));
+  }
+  return FALLBACK_TEMPLATES_BY_SABHA[currentSabha] || [];
+}
 
 const gpTitle = document.getElementById("gpTitle");
 const gpMeta = document.getElementById("gpMeta");
@@ -51,8 +72,16 @@ function showToast(msg, type = "info") {
 
 const sabhaLabel = () => (currentSabha === "gramsabha" ? "ગ્રામસભા" : "સામાન્ય સભા");
 
+function buildAttendanceSummaryText(att) {
+  if (!att) return "";
+  if (att.type === "gram") {
+    return ` (હાજરી — પદાધિકારી: ${att.padadhikari || 0}, અધિકારી: ${att.adhikari || 0}, ગ્રામજનો: ${att.gramjano || 0}, કર્મચારી: ${att.karmchari || 0}; કોરમ: ${att.quorumMet ? "પૂર્ણ" : "અપૂર્ણ"})`;
+  }
+  return ` (હાજરી — કુલ સભ્યો: ${att.totalMembers || 0}, હાજર સભ્યો: ${att.presentMembers || 0}, જરૂરી 1/3: ${att.quorumRequired || 0}; કોરમ: ${att.quorumMet ? "પૂર્ણ" : "અપૂર્ણ"})`;
+}
+
 function buildPreambleText(m) {
-  return `આથી આજ રોજ તારીખ ${m?.date || ""}, વાર ${m?.day || ""} અને સમય ${m?.time || ""} ના રોજ ${m?.chairRole || ""} ${m?.chairName || ""} ના અધ્યક્ષસ્થાને ${sabhaLabel()} યોજાય, જેમાં કોરમ થવાથી સભાની કાર્યવાહી શરૂ કરવામાં આવી.`;
+  return `આથી આજ રોજ તારીખ ${m?.date || ""}, વાર ${m?.day || ""} અને સમય ${m?.time || ""} ના રોજ ${m?.chairRole || ""} ${m?.chairName || ""} ના અધ્યક્ષસ્થાને ${sabhaLabel()} યોજાય, જેમાં કોરમ થવાથી સભાની કાર્યવાહી શરૂ કરવામાં આવી.${buildAttendanceSummaryText(m?.attendance)}`;
 }
 
 function formatApprovalQuote(t) {
@@ -180,7 +209,12 @@ function evaluateQuorum(meetingType) {
   return { met: ok, required, summary: `હાજર: ${present}/${total} (1/3: ${required})` };
 }
 
-// સભા બનાવતી વખતે (submit handler માં)
+["attGramjano", "totalMembers", "presentMembers"].forEach((id) => {
+  document.getElementById(id)?.addEventListener("input", () => {
+    evaluateQuorum(currentSabha === "gramsabha" ? "gram" : "samanya");
+  });
+});
+
 function buildAttendancePayload(meetingType) {
   if (meetingType === "gram") {
     const padadhikari = Number(document.getElementById("attPadadhikari")?.value || 0);
@@ -211,26 +245,29 @@ function buildAttendancePayload(meetingType) {
   };
 }
 
-
-// Template modal
+// Template modal (Sabha-specific templates)
 function openTemplateModalFor(targetId = null, preset = null) {
   templateTargetId = targetId;
+  const templates = getTemplatesForCurrentSabha();
   const sel = document.getElementById("tplSelect");
-  sel.innerHTML = THARAV_TEMPLATES.map((t) => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join("");
+  sel.innerHTML = templates.map((t) => `<option value="${escapeAttr(t.id)}">${escapeHtml(t.label)}</option>`).join("");
   if (preset) {
     document.getElementById("tplMuddoTitle").value = preset.muddoTitle || "";
     document.getElementById("tplDetail").value = preset.detail || "";
   } else {
-    sel.value = "blank";
-    document.getElementById("tplMuddoTitle").value = THARAV_TEMPLATES[0].title;
-    document.getElementById("tplDetail").value = THARAV_TEMPLATES[0].detail;
+    sel.selectedIndex = 0;
+    document.getElementById("tplMuddoTitle").value = templates[0]?.title || "નવો મુદ્દો";
+    document.getElementById("tplDetail").value = templates[0]?.detail || "";
   }
-  document.getElementById("tplModalTitle").textContent = targetId ? "નમૂનામાંથી ઠરાવ બદલો" : "નવો મુદ્દો / ઠરાવ નમૂનો પસંદ કરો";
+  document.getElementById("tplModalTitle").textContent = targetId
+    ? `નમૂનામાંથી ઠરાવ બદલો (${sabhaLabel()})`
+    : `નવો મુદ્દો / ઠરાવ નમૂનો પસંદ કરો (${sabhaLabel()})`;
   openModal("templateTharavModal");
 }
 
 document.getElementById("tplSelect").addEventListener("change", (e) => {
-  const tpl = THARAV_TEMPLATES.find((x) => x.id === e.target.value);
+  const templates = getTemplatesForCurrentSabha();
+  const tpl = templates.find((x) => x.id === e.target.value);
   if (!tpl) return;
   document.getElementById("tplMuddoTitle").value = tpl.title;
   document.getElementById("tplDetail").value = tpl.detail;
@@ -315,7 +352,7 @@ async function selectMeeting(year, meetingId) {
   if (!meeting) return;
   emptyState.classList.add("hidden"); meetingSection.classList.remove("hidden"); editingId = null;
   const isOpen = meeting.status === "open";
-  meetingBanner.innerHTML = `<div><strong>${escapeHtml(sabhaLabel())}</strong> — તારીખ: <strong>${escapeHtml(meeting.date)}</strong> (${escapeHtml(meeting.day)}, ${escapeHtml(meeting.time)})<br/>અધ્યક્ષ: <strong>${escapeHtml(meeting.chairRole)} — ${escapeHtml(meeting.chairName)}</strong></div><span class="badge ${isOpen ? "badge-open" : "badge-closed"}">${isOpen ? "ખુલ્લી સભા" : "બંધ સભા"}</span>`;
+  meetingBanner.innerHTML = `<div><strong>${escapeHtml(sabhaLabel())}</strong> — તારીખ: <strong>${escapeHtml(meeting.date)}</strong> (${escapeHtml(meeting.day)}, ${escapeHtml(meeting.time)})<br/>અધ્યક્ષ: <strong>${escapeHtml(meeting.chairRole)} — ${escapeHtml(meeting.chairName)}</strong><br/><small style="color:#4b5563;">${escapeHtml(buildAttendanceSummaryText(meeting.attendance).replace(/^\s*\(|\)$/g, ""))}</small></div><span class="badge ${isOpen ? "badge-open" : "badge-closed"}">${isOpen ? "ખુલ્લી સભા" : "બંધ સભા"}</span>`;
   document.getElementById("printPreamble").innerHTML = `<div class="print-gp-header"><strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}</div><div class="print-copy-heading">તારીખ ${escapeHtml(meeting.date)} ની ${escapeHtml(sabhaLabel())}ની કાર્યવાહી નોંધ</div><p>${escapeHtml(buildPreambleText(meeting))}</p>`;
   document.getElementById("btnAddTharav").disabled = !isOpen;
   document.getElementById("btnSaveAll").disabled = !isOpen;
@@ -421,43 +458,82 @@ async function saveCurrentMeetingTharavs() {
 }
 
 // New & Close meeting
+function openNewMeetingWithAttendance() {
+  toggleAttendanceByType(currentSabha === "gramsabha" ? "gram" : "samanya");
+  openModal("newMeetingModal");
+}
+
 function handleNewMeetingClick() {
   const openM = meetingsCache.find((m) => m.status === "open");
   if (openM) {
     pendingNewMeetingAfterClose = true;
+    const chk = document.getElementById("confirmCloseCheck");
+    if (chk) chk.checked = false;
     document.getElementById("closeMeetingInfo").textContent = `સભા: ${openM.date} (${openM.chairRole} ${openM.chairName})`;
     document.getElementById("lastTharavPreview").textContent = tharavs.length ? `ઠરાવ નં. ${tharavs[tharavs.length - 1].tharavNo}: ${tharavs[tharavs.length - 1].muddoTitle}` : "કોઈ ઠરાવ નથી";
     openModal("closeMeetingModal");
-  } else openModal("newMeetingModal");
+  } else {
+    openNewMeetingWithAttendance();
+  }
 }
+
 document.getElementById("btnNewMeeting").addEventListener("click", handleNewMeetingClick);
 document.getElementById("btnEmptyNewMeeting").addEventListener("click", handleNewMeetingClick);
-document.getElementById("btnCloseCurrentMeeting").addEventListener("click", () => { pendingNewMeetingAfterClose = false; openModal("closeMeetingModal"); });
+document.getElementById("btnCloseCurrentMeeting").addEventListener("click", () => {
+  pendingNewMeetingAfterClose = false;
+  const chk = document.getElementById("confirmCloseCheck");
+  if (chk) chk.checked = false;
+  openModal("closeMeetingModal");
+});
 
 document.getElementById("btnConfirmCloseMeeting").addEventListener("click", async () => {
+  const chk = document.getElementById("confirmCloseCheck");
+  if (chk && !chk.checked) {
+    return showToast("સભા બંધ કરતા પહેલા કન્ફર્મેશન ચેકબોક્સ પર ટીક કરો.", "error");
+  }
   const openM = meetingsCache.find((m) => m.status === "open");
   if (!openM) return;
   await saveCurrentMeetingTharavs();
   await setDoc(doc(db, "panchayats", session.lgdCode, currentSabha, openM.year, "meetings", openM.id), { status: "closed", closedAt: serverTimestamp() }, { merge: true });
   closeModal("closeMeetingModal");
-  if (pendingNewMeetingAfterClose) { pendingNewMeetingAfterClose = false; openModal("newMeetingModal"); }
-  else await loadMeetingsForSabha();
+  if (pendingNewMeetingAfterClose) {
+    pendingNewMeetingAfterClose = false;
+    openNewMeetingWithAttendance();
+  } else {
+    await loadMeetingsForSabha();
+  }
 });
 
 document.getElementById("newMeetingForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const meetingType = currentSabha === "gramsabha" ? "gram" : "samanya";
+  const attendance = buildAttendancePayload(meetingType);
+
+  if (!attendance.quorumMet) {
+    const proceed = window.confirm("કોરમ પૂર્ણ થયેલ નથી. શું તમે કોરમની નોંધ સાથે સભા બનાવવા માંગો છો?");
+    if (!proceed) return;
+  }
+
   const date = document.getElementById("mtgDate").value;
   const year = date.slice(0, 4);
   const meetingId = `mtg_${Date.now()}`;
   await setDoc(doc(db, "panchayats", session.lgdCode, currentSabha, year, "meetings", meetingId), {
-    date, day: document.getElementById("mtgDay").value, time: document.getElementById("mtgTime").value,
-    chairRole: document.getElementById("mtgChairRole").value, chairName: document.getElementById("mtgChairName").value.trim(),
-    status: "open", createdAt: serverTimestamp()
+    date,
+    day: document.getElementById("mtgDay").value,
+    time: document.getElementById("mtgTime").value,
+    chairRole: document.getElementById("mtgChairRole").value,
+    chairName: document.getElementById("mtgChairName").value.trim(),
+    attendance,
+    status: "open",
+    createdAt: serverTimestamp()
   });
   for (const d of buildDefaultTharavs(currentSabha)) {
     await setDoc(doc(db, "panchayats", session.lgdCode, currentSabha, year, "meetings", meetingId, "tharavs", docSafeId(d.id)), d);
   }
-  closeModal("newMeetingModal"); e.target.reset(); await loadMeetingsForSabha(); showToast("સેવ સક્સેસફુલી");
+  closeModal("newMeetingModal");
+  e.target.reset();
+  await loadMeetingsForSabha();
+  showToast("સેવ સક્સેસફુલી");
 });
 
 document.getElementById("cancelTharavForm").addEventListener("submit", async (e) => {
@@ -533,9 +609,9 @@ async function renderCopyPreview() {
   const found = snap.docs.map((d) => d.data()).find((t) => String(t.tharavNo) === no);
   if (!found) return (prev.innerHTML = "ઠરાવ મળ્યો નથી.");
   const m = meetingsCache.find((x) => x.id === mId);
-prev.innerHTML = `
+  prev.innerHTML = `
     <div class="print-gp-header print-gp-header--with-logo">
-     <img src="logo.png" alt="ગ્રામ પંચાયત લોગો" class="print-gp-logo" width="64" height="64" />
+      <img src="logo.png" alt="ગ્રામ પંચાયત લોગો" class="print-gp-logo" width="64" height="64" />
       <div class="print-gp-header-text">
         <strong>${escapeHtml(session.name)} ગ્રામ પંચાયત</strong><br/>
         તા. ${escapeHtml(session.taluka)}, જિ. ${escapeHtml(session.district)}
