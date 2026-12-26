@@ -62,6 +62,103 @@ const docSafeId = (id) => String(id).replaceAll("/", "__");
 const escapeHtml = (s = "") => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const escapeAttr = (s = "") => escapeHtml(s).replaceAll("'", "&#39;");
 
+function plainTextToEditorHtml(text = "") {
+  return String(text)
+    .split(/\n{2,}/)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+function sanitizeRichHtml(html = "") {
+  const parsed = new DOMParser().parseFromString(String(html), "text/html");
+  const allowedTags = new Set([
+    "P", "BR", "B", "STRONG", "I", "EM", "U",
+    "DIV", "UL", "OL", "LI", "SPAN",
+    "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"
+  ]);
+
+  const cleanNode = (node) => {
+    [...node.children].forEach((child) => {
+      if (!allowedTags.has(child.tagName)) {
+        child.replaceWith(...child.childNodes);
+        return;
+      }
+      [...child.attributes].forEach((attr) => {
+        const name = attr.name.toLowerCase();
+        if (name === "style") {
+          const alignMatch = attr.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
+          child.setAttribute("style", alignMatch ? `text-align:${alignMatch[1].toLowerCase()};` : "");
+        } else {
+          child.removeAttribute(attr.name);
+        }
+      });
+      cleanNode(child);
+    });
+  };
+
+  cleanNode(parsed.body);
+  return parsed.body.innerHTML;
+}
+
+function renderRichOrPlainHtml(text = "") {
+  const raw = String(text || "");
+  return /<[a-z][\s\S]*>/i.test(raw) ? sanitizeRichHtml(raw) : plainTextToEditorHtml(raw);
+}
+
+function setEditorContentFromTemplate(tpl) {
+  const editor = document.getElementById("tplDetailEditor");
+  if (!editor) return;
+  const raw = tpl?.body ?? tpl?.detail ?? "";
+  editor.innerHTML = renderRichOrPlainHtml(raw);
+}
+
+function getSanitizedEditorHtml(editorId = "tplDetailEditor") {
+  const editor = document.getElementById(editorId);
+  return editor ? sanitizeRichHtml(editor.innerHTML) : "";
+}
+
+function bindRteToolbar(toolbar) {
+  const targetId = toolbar.dataset.target;
+  const editor = document.getElementById(targetId);
+  if (!editor || toolbar.dataset.rteBound === "1") return;
+  toolbar.dataset.rteBound = "1";
+
+  toolbar.querySelectorAll(".rte-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      editor.focus();
+      const cmd = btn.dataset.cmd;
+
+      if (cmd === "insertHorizontalReadLine") {
+        document.execCommand("insertHTML", false, "<p><br></p>");
+        return;
+      }
+
+      if (cmd === "insertTable") {
+        const rows = Math.max(1, Math.min(20, parseInt(prompt("કેટલી હરોળ (Rows) જોઈએ છે?", "3") || "0", 10)));
+        const cols = Math.max(1, Math.min(10, parseInt(prompt("કેટલા ખાના / કૉલમ (Columns) જોઈએ છે?", "3") || "0", 10)));
+        if (!rows || !cols) return;
+
+        let html = "<table><thead><tr>";
+        for (let c = 0; c < cols; c++) html += `<th>મુદ્દો ${c + 1}</th>`;
+        html += "</tr></thead><tbody>";
+        for (let r = 0; r < rows; r++) {
+          html += "<tr>";
+          for (let c = 0; c < cols; c++) html += "<td>&nbsp;</td>";
+          html += "</tr>";
+        }
+        html += "</tbody></table><p><br></p>";
+
+        document.execCommand("insertHTML", false, html);
+        return;
+      }
+
+      document.execCommand(cmd, false, null);
+    });
+  });
+}
+
+document.querySelectorAll(".rte-toolbar").forEach(bindRteToolbar);
+
 function showToast(msg, type = "info") {
   statusToast.textContent = msg;
   statusToast.className = `alert alert-${type === "error" ? "error" : "info"} floating-toast no-print`;
@@ -153,8 +250,6 @@ document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("cli
 document.getElementById("btnHelpSupport").addEventListener("click", () => openModal("helpModal"));
 document.getElementById("btnLogout").addEventListener("click", () => { sessionStorage.removeItem("tharav_session"); window.location.href = "index.html"; });
 
-
-// અહીં આ બે સુધારા ઉમેરો:
 document.getElementById("btnInfoGuide")?.addEventListener("click", () => openModal("infoModal"));
 
 document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
@@ -265,11 +360,11 @@ function openTemplateModalFor(targetId = null, preset = null) {
   sel.innerHTML = templates.map((t) => `<option value="${escapeAttr(t.id)}">${escapeHtml(t.label)}</option>`).join("");
   if (preset) {
     document.getElementById("tplMuddoTitle").value = preset.muddoTitle || "";
-    document.getElementById("tplDetail").value = preset.detail || "";
+    setEditorContentFromTemplate({ detail: preset.detail || "" });
   } else {
     sel.selectedIndex = 0;
     document.getElementById("tplMuddoTitle").value = templates[0]?.title || "નવો મુદ્દો";
-    document.getElementById("tplDetail").value = templates[0]?.detail || "";
+    setEditorContentFromTemplate({ detail: templates[0]?.detail || "" });
   }
   document.getElementById("tplModalTitle").textContent = targetId
     ? `નમૂનામાંથી ઠરાવ બદલો (${sabhaLabel()})`
@@ -282,12 +377,14 @@ document.getElementById("tplSelect").addEventListener("change", (e) => {
   const tpl = templates.find((x) => x.id === e.target.value);
   if (!tpl) return;
   document.getElementById("tplMuddoTitle").value = tpl.title;
-  document.getElementById("tplDetail").value = tpl.detail;
+  setEditorContentFromTemplate(tpl);
 });
 
 document.getElementById("btnApplyTemplateTharav").addEventListener("click", () => {
   const title = document.getElementById("tplMuddoTitle").value.trim();
-  const detail = document.getElementById("tplDetail").value.trim();
+  const detailHtml = getSanitizedEditorHtml("tplDetailEditor").trim();
+  const plainCheck = detailHtml.replace(/<[^>]*>/g, "&nbsp;").replace(/&nbsp;/g, "").trim();
+  const detail = plainCheck ? detailHtml : "";
   if (!title) return showToast("મુદ્દાનું ટાઇટલ જરૂરી છે.", "error");
 
   if (templateTargetId) {
@@ -399,7 +496,19 @@ function renderTharavs(isOpen) {
         </div>
       </div>
       <div>
-        ${isEditing ? `<textarea data-edit-detail="${escapeAttr(t.id)}" rows="4">${escapeHtml(t.detail)}</textarea><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><select data-edit-approval="${escapeAttr(t.id)}" style="width:auto;"><option value="unanimous" ${t.approvalType === "unanimous" ? "selected" : ""}>સર્વાનુમતે મંજૂર</option><option value="majority" ${t.approvalType === "majority" ? "selected" : ""}>બહુમતીથી મંજૂર</option></select><input type="number" data-edit-for="${escapeAttr(t.id)}" value="${t.votesFor || 0}" style="width:110px;" /><input type="number" data-edit-against="${escapeAttr(t.id)}" value="${t.votesAgainst || 0}" style="width:110px;" /></div>` : `<p style="margin:0 0 8px;">${escapeHtml(t.detail)}</p>`}
+        ${isEditing ? `
+          <div class="rte-toolbar" data-target="editDetail_${escapeAttr(t.id)}">
+            <button type="button" class="rte-btn" data-cmd="bold"><b>B</b></button>
+            <button type="button" class="rte-btn" data-cmd="italic"><i>I</i></button>
+            <button type="button" class="rte-btn" data-cmd="underline"><u>U</u></button>
+            <button type="button" class="rte-btn" data-cmd="justifyLeft">≡ Left</button>
+            <button type="button" class="rte-btn" data-cmd="justifyCenter">≡ Center</button>
+            <button type="button" class="rte-btn" data-cmd="justifyRight">≡ Right</button>
+            <button type="button" class="rte-btn" data-cmd="insertTable">⊞ ટેબલ</button>
+            <button type="button" class="rte-btn" data-cmd="removeFormat">Clear</button>
+          </div>
+          <div id="editDetail_${escapeAttr(t.id)}" contenteditable="true" class="rte-editor" data-edit-detail="${escapeAttr(t.id)}">${renderRichOrPlainHtml(t.detail)}</div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><select data-edit-approval="${escapeAttr(t.id)}" style="width:auto;"><option value="unanimous" ${t.approvalType === "unanimous" ? "selected" : ""}>સર્વાનુમતે મંજૂર</option><option value="majority" ${t.approvalType === "majority" ? "selected" : ""}>બહુમતીથી મંજૂર</option></select><input type="number" data-edit-for="${escapeAttr(t.id)}" value="${t.votesFor || 0}" style="width:110px;" /><input type="number" data-edit-against="${escapeAttr(t.id)}" value="${t.votesAgainst || 0}" style="width:110px;" /></div>` : `<div class="tharav-rich-detail" style="margin:0 0 8px;">${renderRichOrPlainHtml(t.detail)}</div>`}
         ${buildExpensesTableHtml(t, isEditing)}
         <div class="approval-quote">${formatApprovalQuote(t)}</div>
         ${buildCancelledStampHtml(t)}
@@ -407,9 +516,9 @@ function renderTharavs(isOpen) {
     `;
     tharavList.appendChild(box);
   });
+  tharavList.querySelectorAll(".rte-toolbar").forEach(bindRteToolbar);
   bindTharavEvents(isOpen);
 }
-
 
 function buildCancelledStampHtml(t) {
   if (!t?.cancelled) return "";
@@ -422,9 +531,6 @@ function buildCancelledStampHtml(t) {
     : "";
   return `<div class="cancelled-stamp">ઠરાવ રદ કરેલ છે${refText}${reasonHtml}</div>`;
 }
-
-
-
 
 function bindTharavEvents(isOpen) {
   tharavList.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => { editingId = editingId === b.dataset.edit ? null : b.dataset.edit; renderTharavs(isOpen); }));
@@ -451,7 +557,7 @@ function collectEditsIntoState() {
     const ti = document.querySelector(`[data-edit-title="${CSS.escape(t.id)}"]`);
     const de = document.querySelector(`[data-edit-detail="${CSS.escape(t.id)}"]`);
     if (ti) t.muddoTitle = ti.value;
-    if (de) t.detail = de.value;
+    if (de) t.detail = de.tagName === "TEXTAREA" ? de.value : sanitizeRichHtml(de.innerHTML);
     const ap = document.querySelector(`[data-edit-approval="${CSS.escape(t.id)}"]`);
     const fo = document.querySelector(`[data-edit-for="${CSS.escape(t.id)}"]`);
     const ag = document.querySelector(`[data-edit-against="${CSS.escape(t.id)}"]`);
@@ -579,110 +685,6 @@ document.getElementById("cancelTharavForm").addEventListener("submit", async (e)
   showToast("સેવ સક્સેસફુલી");
 });
 
-
-
-function escapeHtml(text = "") {
-  return String(text)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function plainTextToEditorHtml(text = "") {
-  return String(text)
-    .split(/\n{2,}/)
-    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
-    .join("");
-}
-
-function sanitizeRichHtml(html = "") {
-  const doc = new DOMParser().parseFromString(String(html), "text/html");
-  const allowedTags = new Set([
-    "P", "BR", "B", "STRONG", "I", "EM", "U",
-    "DIV", "UL", "OL", "LI", "SPAN",
-    "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"
-  ]);
-
-  const cleanNode = (node) => {
-    [...node.children].forEach((child) => {
-      if (!allowedTags.has(child.tagName)) {
-        child.replaceWith(...child.childNodes);
-        return;
-      }
-      [...child.attributes].forEach((attr) => {
-        const name = attr.name.toLowerCase();
-        if (name === "style") {
-          const alignMatch = attr.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
-          child.setAttribute("style", alignMatch ? `text-align:${alignMatch[1].toLowerCase()};` : "");
-        } else {
-          child.removeAttribute(attr.name);
-        }
-      });
-      cleanNode(child);
-    });
-  };
-
-  cleanNode(doc.body);
-  return doc.body.innerHTML;
-}
-
-document.querySelectorAll(".rte-toolbar").forEach((toolbar) => {
-  const targetId = toolbar.dataset.target;
-  const editor = document.getElementById(targetId);
-  if (!editor) return;
-
-  toolbar.querySelectorAll(".rte-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      editor.focus();
-      const cmd = btn.dataset.cmd;
-
-      if (cmd === "insertHorizontalReadLine") {
-        document.execCommand("insertHTML", false, "<p><br></p>");
-        return;
-      }
-
-      if (cmd === "insertTable") {
-        const rows = Math.max(1, Math.min(20, parseInt(prompt("કેટલી હરોળ (Rows) જોઈએ છે?", "3") || "0", 10)));
-        const cols = Math.max(1, Math.min(10, parseInt(prompt("કેટલા ખાના / કૉલમ (Columns) જોઈએ છે?", "3") || "0", 10)));
-        if (!rows || !cols) return;
-
-        let html = "<table><thead><tr>";
-        for (let c = 0; c < cols; c++) html += `<th>મુદ્દો ${c + 1}</th>`;
-        html += "</tr></thead><tbody>";
-        for (let r = 0; r < rows; r++) {
-          html += "<tr>";
-          for (let c = 0; c < cols; c++) html += "<td>&nbsp;</td>";
-          html += "</tr>";
-        }
-        html += "</tbody></table><p><br></p>";
-
-        document.execCommand("insertHTML", false, html);
-        return;
-      }
-
-      document.execCommand(cmd, false, null);
-    });
-  });
-});
-
-function setEditorContentFromTemplate(tpl) {
-  const editor = document.getElementById("tplDetailEditor");
-  if (!editor) return;
-  const raw = tpl?.body ?? tpl?.detail ?? "";
-  editor.innerHTML = /<[a-z][\s\S]*>/i.test(raw) ? sanitizeRichHtml(raw) : plainTextToEditorHtml(raw);
-}
-
-function getSanitizedEditorHtml(editorId = "tplDetailEditor") {
-  const editor = document.getElementById(editorId);
-  return editor ? sanitizeRichHtml(editor.innerHTML) : "";
-}
-
-
-
-
-
-
 // Search
 document.getElementById("btnSearch").addEventListener("click", async () => {
   const q = document.getElementById("globalSearch").value.trim().toLowerCase();
@@ -754,7 +756,7 @@ async function renderCopyPreview() {
     </div>
     <p style="font-size:13px;">${escapeHtml(buildPreambleText(m))}</p>
     <p><strong>મુદ્દા નં. ${escapeHtml(found.muddoNo)}:</strong> ${escapeHtml(found.muddoTitle)}</p>
-    <p><strong>ઠરાવ નં. ${escapeHtml(found.tharavNo)}:</strong> ${escapeHtml(found.detail)}</p>
+    <div><strong>ઠરાવ નં. ${escapeHtml(found.tharavNo)}:</strong> ${renderRichOrPlainHtml(found.detail)}</div>
     ${buildExpensesTableHtml(found, false)}
     <div class="approval-quote">${formatApprovalQuote(found)}</div>
     ${buildCancelledStampHtml(found)}
