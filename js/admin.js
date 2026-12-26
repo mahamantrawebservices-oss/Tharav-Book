@@ -1,13 +1,19 @@
-// js/admin.js (Row-level mailto button + Filter counts + Txn ID & Date/Time + Current passkey column)
-import { db } from "./firebase-config.js";
+// js/admin.js (Firebase Auth + Admin check + Row-level mailto + Filter counts + Txn ID & Date/Time + Passkey)
+import { auth, db } from "./firebase-config.js";
+import {
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, doc, getDoc, getDocs, setDoc, deleteDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-let adminHashCache = "";
 let pendingAction = null;
 let allPanchayats = [];
 let allRequests = [];
+let currentAdminUser = null;
+let isAdminVerified = false;
 
 const loginView = document.getElementById("adminLoginView");
 const dashView = document.getElementById("adminDashboardView");
@@ -56,37 +62,78 @@ function showToast(msg, type = "info") {
   showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 4500);
 }
 
-// Admin login
-document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const code = document.getElementById("adminCodeInput").value.trim();
-  const cfgSnap = await getDoc(doc(db, "config", "admin"));
-  if (!cfgSnap.exists() || !cfgSnap.data().passcodeHash) {
-    authMsg.textContent = "config/admin.passcodeHash સેટ કરેલ નથી.";
-    return authMsg.classList.remove("hidden");
-  }
-  const inputHash = await sha256(code);
-  if (inputHash !== cfgSnap.data().passcodeHash) {
-    authMsg.textContent = "એડમિન કોડ ખોટો છે.";
-    return authMsg.classList.remove("hidden");
-  }
-  adminHashCache = inputHash;
-  sessionStorage.setItem("tharav_admin_auth", inputHash);
-  loginView.classList.add("hidden");
-  dashView.classList.remove("hidden");
-  await loadAdminData();
-});
-
-if (sessionStorage.getItem("tharav_admin_auth")) {
-  adminHashCache = sessionStorage.getItem("tharav_admin_auth");
-  loginView.classList.add("hidden");
-  dashView.classList.remove("hidden");
-  loadAdminData();
+async function checkIsAdmin(user) {
+  if (!user) return false;
+  const [adminSnap, token] = await Promise.all([
+    getDoc(doc(db, "admins", user.uid)),
+    user.getIdTokenResult()
+  ]);
+  return Boolean(token.claims.admin === true || (adminSnap.exists() && adminSnap.data().active !== false));
 }
 
-document.getElementById("btnAdminLogout").addEventListener("click", () => {
-  sessionStorage.removeItem("tharav_admin_auth");
-  adminHashCache = "";
+function showAuthError(msg) {
+  authMsg.textContent = msg;
+  authMsg.classList.remove("hidden");
+}
+
+// Admin login (Firebase Authentication)
+document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  authMsg.classList.add("hidden");
+
+  const emailEl = document.getElementById("adminEmailInput");
+  const email = (emailEl ? emailEl.value : "").trim();
+  const password = document.getElementById("adminCodeInput").value;
+
+  if (!email) {
+    return showAuthError("કૃપા કરીને એડમિન ઈમેલ આઈડી નાખો.");
+  }
+
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email, password);
+    const allowed = await checkIsAdmin(cred.user);
+    if (!allowed) {
+      await signOut(auth);
+      return showAuthError("આ એકાઉન્ટને એડમિન પરવાનગી નથી (admins/{uid} ચકાસો).");
+    }
+    currentAdminUser = cred.user;
+    isAdminVerified = true;
+    loginView.classList.add("hidden");
+    dashView.classList.remove("hidden");
+    await loadAdminData();
+  } catch (err) {
+    showAuthError("એડમિન લોગિન નિષ્ફળ: " + (err.message || "ખોટી વિગત"));
+  }
+});
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    currentAdminUser = null;
+    isAdminVerified = false;
+    dashView.classList.add("hidden");
+    loginView.classList.remove("hidden");
+    return;
+  }
+  try {
+    const allowed = await checkIsAdmin(user);
+    if (!allowed) {
+      await signOut(auth);
+      return showAuthError("આ એકાઉન્ટને એડમિન પરવાનગી નથી.");
+    }
+    currentAdminUser = user;
+    isAdminVerified = true;
+    authMsg.classList.add("hidden");
+    loginView.classList.add("hidden");
+    dashView.classList.remove("hidden");
+    await loadAdminData();
+  } catch (err) {
+    showToast("એડમિન ચકાસણીમાં ભૂલ: " + (err.message || ""), "error");
+  }
+});
+
+document.getElementById("btnAdminLogout").addEventListener("click", async () => {
+  await signOut(auth);
+  pendingAction = null;
   dashView.classList.add("hidden");
   loginView.classList.remove("hidden");
 });
@@ -134,11 +181,19 @@ document.getElementById("btnResetAdmFilters").addEventListener("click", () => {
 });
 
 async function loadAdminData() {
-  const [pSnap, rSnap] = await Promise.all([getDocs(collection(db, "panchayats")), getDocs(collection(db, "requests"))]);
-  allPanchayats = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  allRequests = rSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  populateAdminDistricts();
-  renderFilteredTables();
+  if (!currentAdminUser || !isAdminVerified) return;
+  try {
+    const [pSnap, rSnap] = await Promise.all([
+      getDocs(collection(db, "panchayats")),
+      getDocs(collection(db, "requests"))
+    ]);
+    allPanchayats = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    allRequests = rSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    populateAdminDistricts();
+    renderFilteredTables();
+  } catch (err) {
+    showToast("ડેટા લોડ કરવામાં ભૂલ: " + (err.message || "permission-denied"), "error");
+  }
 }
 
 function renderFilteredTables() {
@@ -284,35 +339,62 @@ document.getElementById("btnCancelAction").addEventListener("click", () => {
 });
 
 document.getElementById("btnConfirmAction").addEventListener("click", async () => {
-  if (!pendingAction) return;
-  const codeHash = await sha256(document.getElementById("verifyAdminCode").value.trim());
-  if (codeHash !== adminHashCache) return showToast("કન્ફર્મેશન માટે એડમિન કોડ ખોટો છે.", "error");
+  if (!pendingAction || !currentAdminUser || !isAdminVerified) return;
+
+  const verifyPass = document.getElementById("verifyAdminCode").value;
+  if (!verifyPass) {
+    return showToast("કન્ફર્મેશન માટે એડમિન પાસવર્ડ નાખો.", "error");
+  }
+
+  try {
+    // Re-verify admin credentials with Firebase Auth before sensitive write
+    await signInWithEmailAndPassword(auth, currentAdminUser.email, verifyPass);
+  } catch {
+    return showToast("કન્ફર્મેશન માટે એડમિન પાસવર્ડ ખોટો છે.", "error");
+  }
 
   const { type, lgdCode, reqId, panchayat } = pendingAction;
   const pRef = doc(db, "panchayats", lgdCode);
 
-  if (type === "approve" || type === "passkey") {
-    const rawPasskey = generatePasskey(8);
-    const passkeyHash = await sha256(rawPasskey);
-    await setDoc(pRef, { status: "active", passkeyHash, currentPasskey: rawPasskey, passkeyUpdatedAt: serverTimestamp() }, { merge: true });
-    if (reqId) await deleteDoc(doc(db, "requests", reqId));
-    showToast(`નવી પાસકી (${rawPasskey}) સેવ થઈ. હવે ટેબલના Email બટનથી મોકલી શકો છો.`);
-  } else if (type === "toggle") {
-    await setDoc(pRef, { status: panchayat.status === "disabled" ? "active" : "disabled" }, { merge: true });
-    showToast("એક્સેસ સ્થિતિ અપડેટ થઈ.");
-  } else if (type === "email") {
-    const email = document.getElementById("modalEmailInput").value.trim();
-    if (!email) return showToast("ઈમેલ આઈડી જરૂરી છે.", "error");
-    await setDoc(pRef, { email }, { merge: true });
-    showToast("ઈમેલ અપડેટ થઈ ગયું.");
-  } else if (type === "delete") {
-    await deleteDoc(pRef);
-    showToast("ગ્રામ પંચાયત ડિલીટ થઈ.");
-  }
+  try {
+    if (type === "approve" || type === "passkey") {
+      const rawPasskey = generatePasskey(8);
+      const passkeyHash = await sha256(rawPasskey);
+      await setDoc(
+        pRef,
+        {
+          status: "active",
+          passkeyHash,
+          currentPasskey: rawPasskey,
+          passkeyUpdatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+      if (reqId) await deleteDoc(doc(db, "requests", reqId));
+      showToast(`નવી પાસકી (${rawPasskey}) સેવ થઈ. હવે ટેબલના Email બટનથી મોકલી શકો છો.`);
+    } else if (type === "toggle") {
+      await setDoc(
+        pRef,
+        { status: panchayat.status === "disabled" ? "active" : "disabled" },
+        { merge: true }
+      );
+      showToast("એક્સેસ સ્થિતિ અપડેટ થઈ.");
+    } else if (type === "email") {
+      const email = document.getElementById("modalEmailInput").value.trim();
+      if (!email) return showToast("ઈમેલ આઈડી જરૂરી છે.", "error");
+      await setDoc(pRef, { email }, { merge: true });
+      showToast("ઈમેલ અપડેટ થઈ ગયું.");
+    } else if (type === "delete") {
+      await deleteDoc(pRef);
+      showToast("ગ્રામ પંચાયત ડિલીટ થઈ.");
+    }
 
-  document.getElementById("adminActionModal").classList.add("hidden");
-  pendingAction = null;
-  await loadAdminData();
+    document.getElementById("adminActionModal").classList.add("hidden");
+    pendingAction = null;
+    await loadAdminData();
+  } catch (err) {
+    showToast("કાર્યવાહી નિષ્ફળ: " + (err.message || "permission-denied"), "error");
+  }
 });
 
 function esc(s = "") {
