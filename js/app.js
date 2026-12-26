@@ -117,6 +117,67 @@ function getSanitizedEditorHtml(editorId = "tplDetailEditor") {
   return editor ? sanitizeRichHtml(editor.innerHTML) : "";
 }
 
+function getSelectedTableCell(editor) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return null;
+  let node = sel.getRangeAt(0).startContainer;
+  if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+  const cell = node?.closest?.("td, th");
+  return cell && editor.contains(cell) ? cell : null;
+}
+
+function addTableRow(editor) {
+  const cell = getSelectedTableCell(editor);
+  const tr = cell?.closest("tr");
+  if (!tr) return false;
+  const colCount = [...tr.children].reduce((sum, c) => sum + (c.colSpan || 1), 0);
+  const newTr = document.createElement("tr");
+  for (let i = 0; i < colCount; i++) {
+    const td = document.createElement("td");
+    td.innerHTML = "&nbsp;";
+    newTr.appendChild(td);
+  }
+  tr.after(newTr);
+  return true;
+}
+
+function deleteTableRow(editor) {
+  const cell = getSelectedTableCell(editor);
+  const tr = cell?.closest("tr");
+  const tbody = tr?.parentElement;
+  if (!tr || !tbody || tbody.tagName !== "TBODY") return false;
+  if (tbody.rows.length <= 1) return false;
+  tr.remove();
+  return true;
+}
+
+function addTableColumn(editor) {
+  const cell = getSelectedTableCell(editor);
+  const table = cell?.closest("table");
+  if (!cell || !table) return false;
+  const colIndex = cell.cellIndex;
+  [...table.rows].forEach((row) => {
+    const isHeaderRow = row.parentElement?.tagName === "THEAD";
+    const newCell = document.createElement(isHeaderRow ? "th" : "td");
+    newCell.innerHTML = isHeaderRow ? `મુદ્દો ${row.cells.length + 1}` : "&nbsp;";
+    const ref = row.cells[colIndex + 1] || null;
+    row.insertBefore(newCell, ref);
+  });
+  return true;
+}
+
+function deleteTableColumn(editor) {
+  const cell = getSelectedTableCell(editor);
+  const table = cell?.closest("table");
+  if (!cell || !table) return false;
+  const colIndex = cell.cellIndex;
+  if (table.rows[0]?.cells.length <= 1) return false;
+  [...table.rows].forEach((row) => {
+    if (row.cells[colIndex]) row.deleteCell(colIndex);
+  });
+  return true;
+}
+
 function bindRteToolbar(toolbar) {
   const targetId = toolbar.dataset.target;
   const editor = document.getElementById(targetId);
@@ -149,6 +210,26 @@ function bindRteToolbar(toolbar) {
         html += "</tbody></table><p><br></p>";
 
         document.execCommand("insertHTML", false, html);
+        return;
+      }
+
+      if (cmd === "addRow") {
+        if (!addTableRow(editor)) showToast("પહેલા ટેબલના કોઈ ખાનામાં ક્લિક કરો.", "error");
+        return;
+      }
+
+      if (cmd === "delRow") {
+        if (!deleteTableRow(editor)) showToast("છેલ્લી રો ડિલીટ ન થાય અથવા ટેબલ પસંદ નથી.", "error");
+        return;
+      }
+
+      if (cmd === "addCol") {
+        if (!addTableColumn(editor)) showToast("પહેલા ટેબલના કોઈ ખાનામાં ક્લિક કરો.", "error");
+        return;
+      }
+
+      if (cmd === "delCol") {
+        if (!deleteTableColumn(editor)) showToast("છેલ્લી કોલમ ડિલીટ ન થાય અથવા ટેબલ પસંદ નથી.", "error");
         return;
       }
 
