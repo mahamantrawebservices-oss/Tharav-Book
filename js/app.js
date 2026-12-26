@@ -390,13 +390,29 @@ function renderTharavs(isOpen) {
         ${isEditing ? `<textarea data-edit-detail="${escapeAttr(t.id)}" rows="4">${escapeHtml(t.detail)}</textarea><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><select data-edit-approval="${escapeAttr(t.id)}" style="width:auto;"><option value="unanimous" ${t.approvalType === "unanimous" ? "selected" : ""}>સર્વાનુમતે મંજૂર</option><option value="majority" ${t.approvalType === "majority" ? "selected" : ""}>બહુમતીથી મંજૂર</option></select><input type="number" data-edit-for="${escapeAttr(t.id)}" value="${t.votesFor || 0}" style="width:110px;" /><input type="number" data-edit-against="${escapeAttr(t.id)}" value="${t.votesAgainst || 0}" style="width:110px;" /></div>` : `<p style="margin:0 0 8px;">${escapeHtml(t.detail)}</p>`}
         ${buildExpensesTableHtml(t, isEditing)}
         <div class="approval-quote">${formatApprovalQuote(t)}</div>
-        ${isCancelled ? `<div class="cancelled-stamp">ઠરાવ રદ કરેલ છે (ઠરાવ નં. ${escapeHtml(t.cancelled.byRefNo)} મુજબ)</div>` : ""}
+        ${buildCancelledStampHtml(t)}
       </div>
     `;
     tharavList.appendChild(box);
   });
   bindTharavEvents(isOpen);
 }
+
+
+function buildCancelledStampHtml(t) {
+  if (!t?.cancelled) return "";
+  const refText = t.cancelled.byRefNo
+    ? ` (ઠરાવ નં. ${escapeHtml(t.cancelled.byRefNo)} મુજબ)`
+    : "";
+  const reasonText = (t.cancelled.reason || "").trim();
+  const reasonHtml = reasonText
+    ? `<div style="font-size:14px;font-weight:600;margin-top:4px;color:#7f1d1d;">કારણ / નોંધ: ${escapeHtml(reasonText)}</div>`
+    : "";
+  return `<div class="cancelled-stamp">ઠરાવ રદ કરેલ છે${refText}${reasonHtml}</div>`;
+}
+
+
+
 
 function bindTharavEvents(isOpen) {
   tharavList.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => { editingId = editingId === b.dataset.edit ? null : b.dataset.edit; renderTharavs(isOpen); }));
@@ -625,7 +641,7 @@ async function renderCopyPreview() {
     <p><strong>ઠરાવ નં. ${escapeHtml(found.tharavNo)}:</strong> ${escapeHtml(found.detail)}</p>
     ${buildExpensesTableHtml(found, false)}
     <div class="approval-quote">${formatApprovalQuote(found)}</div>
-    ${found.cancelled ? `<div class="cancelled-stamp">ઠરાવ રદ કરેલ છે</div>` : ""}
+    ${buildCancelledStampHtml(found)}
     ${buildCopyCertificateFooterHtml()}
   `;
 }
