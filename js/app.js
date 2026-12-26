@@ -142,6 +142,76 @@ async function switchSabha(sabha) {
   await loadMeetingsForSabha();
 }
 
+function toggleAttendanceByType(meetingType) {
+  const gramBox = document.getElementById("gramAttendanceBox");
+  const samanyaBox = document.getElementById("samanyaAttendanceBox");
+  gramBox?.classList.toggle("hidden", meetingType !== "gram");
+  samanyaBox?.classList.toggle("hidden", meetingType !== "samanya");
+  evaluateQuorum(meetingType);
+}
+
+function evaluateQuorum(meetingType) {
+  if (meetingType === "gram") {
+    const gramjano = Number(document.getElementById("attGramjano")?.value || 0);
+    const ok = gramjano >= 50;
+    const el = document.getElementById("gramQuorumStatus");
+    if (el) {
+      el.className = `alert ${ok ? "alert-info" : "alert-error"}`;
+      el.textContent = ok
+        ? `કોરમ પૂર્ણ છે (${gramjano} ગ્રામજનો હાજર — 50+ જરૂરી).`
+        : `કોરમ અધૂરું છે (${gramjano} / 50 ગ્રામજનો હાજર).`;
+    }
+    return { met: ok, summary: `ગ્રામજનો: ${gramjano} (જરૂરી: 50)` };
+  }
+
+  const total = Number(document.getElementById("totalMembers")?.value || 0);
+  const present = Number(document.getElementById("presentMembers")?.value || 0);
+  const required = total > 0 ? Math.ceil(total / 3) : 0;
+  const ok = total > 0 && present >= required;
+  const el = document.getElementById("samanyaQuorumStatus");
+  if (el) {
+    el.className = `alert ${ok ? "alert-info" : "alert-error"}`;
+    el.textContent = total > 0
+      ? (ok
+          ? `કોરમ પૂર્ણ છે (${present} / ${total} હાજર; 1/3 મુજબ ${required} જરૂરી).`
+          : `કોરમ અધૂરું છે (${present} / ${total} હાજર; 1/3 મુજબ ${required} જરૂરી).`)
+      : "કુલ સભ્યોની સંખ્યા દાખલ કરો.";
+  }
+  return { met: ok, required, summary: `હાજર: ${present}/${total} (1/3: ${required})` };
+}
+
+// સભા બનાવતી વખતે (submit handler માં)
+function buildAttendancePayload(meetingType) {
+  if (meetingType === "gram") {
+    const padadhikari = Number(document.getElementById("attPadadhikari")?.value || 0);
+    const adhikari = Number(document.getElementById("attAdhikari")?.value || 0);
+    const gramjano = Number(document.getElementById("attGramjano")?.value || 0);
+    const karmchari = Number(document.getElementById("attKarmchari")?.value || 0);
+    const quorum = evaluateQuorum("gram");
+    return {
+      type: "gram",
+      padadhikari,
+      adhikari,
+      gramjano,
+      karmchari,
+      quorumMet: quorum.met,
+      quorumRequired: 50
+    };
+  }
+
+  const totalMembers = Number(document.getElementById("totalMembers")?.value || 0);
+  const presentMembers = Number(document.getElementById("presentMembers")?.value || 0);
+  const quorum = evaluateQuorum("samanya");
+  return {
+    type: "samanya",
+    totalMembers,
+    presentMembers,
+    quorumMet: quorum.met,
+    quorumRequired: quorum.required || 0
+  };
+}
+
+
 // Template modal
 function openTemplateModalFor(targetId = null, preset = null) {
   templateTargetId = targetId;
