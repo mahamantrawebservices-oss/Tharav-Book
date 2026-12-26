@@ -328,6 +328,67 @@
   border-top: 1px solid #e5e7eb;
   margin-top: 10px;
 }
+
+.rte-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  padding: 6px 8px;
+}
+.rte-btn {
+  padding: 4px 9px;
+  font-size: 13px;
+  border: 1px solid #94a3b8;
+  background: #fff;
+  color: #0f172a;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.rte-btn:hover { background: #e2e8f0; }
+.rte-editor {
+  min-height: 170px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0 0 8px 8px;
+  padding: 10px 12px;
+  line-height: 1.65;
+  font-size: 14px;
+  outline: none;
+}
+.rte-editor:focus { border-color: #2563eb; }
+.rte-editor table,
+.tharav-box table,
+#copyPreview table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.rte-editor th,
+.rte-editor td,
+.tharav-box th,
+.tharav-box td,
+#copyPreview th,
+#copyPreview td {
+  border: 1px solid #374151;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.rte-editor th,
+.tharav-box th,
+#copyPreview th {
+  background: #e5e7eb;
+  font-weight: 700;
+}
+
+    
   </style>
 </head>
 <body>
@@ -409,7 +470,7 @@
     </div>
   </div>
 
-  <!-- Add / Template Tharav Modal -->
+<!-- Add / Template Tharav Modal -->
   <div id="templateTharavModal" class="modal-backdrop hidden no-print">
     <div class="modal-card">
       <h3 id="tplModalTitle" style="margin-top:0;">નવો મુદ્દો / ઠરાવ નમૂનો પસંદ કરો</h3>
@@ -422,8 +483,20 @@
         <input type="text" id="tplMuddoTitle" required />
       </div>
       <div class="form-group">
-        <label for="tplDetail">ઠરાવનું લખાણ *</label>
-        <textarea id="tplDetail" rows="5" required></textarea>
+        <label for="tplDetailEditor">ઠરાવનું લખાણ (Word જેવું ફોર્મેટિંગ) *</label>
+        <div class="rte-toolbar" data-target="tplDetailEditor">
+          <button type="button" class="rte-btn" data-cmd="bold" title="બોલ્ડ"><b>B</b></button>
+          <button type="button" class="rte-btn" data-cmd="italic" title="ઇટાલિક"><i>I</i></button>
+          <button type="button" class="rte-btn" data-cmd="underline" title="અંડરલાઇન"><u>U</u></button>
+          <button type="button" class="rte-btn" data-cmd="justifyLeft" title="ડાબી બાજુ">≡ Left</button>
+          <button type="button" class="rte-btn" data-cmd="justifyCenter" title="વચ્ચે">≡ Center</button>
+          <button type="button" class="rte-btn" data-cmd="justifyRight" title="જમણી બાજુ">≡ Right</button>
+          <button type="button" class="rte-btn" data-cmd="insertUnorderedList" title="બુલેટ લિસ્ટ">• List</button>
+          <button type="button" class="rte-btn" data-cmd="insertTable" title="ટેબલ ઉમેરો">⊞ ટેબલ</button>
+          <button type="button" class="rte-btn" data-cmd="insertHorizontalReadLine" title="ખાલી લાઈન / ફકરો">↵ ફકરો</button>
+          <button type="button" class="rte-btn" data-cmd="removeFormat" title="ફોર્મેટિંગ સાફ કરો">Clear</button>
+        </div>
+        <div id="tplDetailEditor" class="rte-editor" contenteditable="true"></div>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="btn-secondary" data-close="templateTharavModal">બંધ કરો/બહાર નીકળો</button>
