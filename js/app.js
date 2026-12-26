@@ -579,6 +579,110 @@ document.getElementById("cancelTharavForm").addEventListener("submit", async (e)
   showToast("સેવ સક્સેસફુલી");
 });
 
+
+
+function escapeHtml(text = "") {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function plainTextToEditorHtml(text = "") {
+  return String(text)
+    .split(/\n{2,}/)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+function sanitizeRichHtml(html = "") {
+  const doc = new DOMParser().parseFromString(String(html), "text/html");
+  const allowedTags = new Set([
+    "P", "BR", "B", "STRONG", "I", "EM", "U",
+    "DIV", "UL", "OL", "LI", "SPAN",
+    "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"
+  ]);
+
+  const cleanNode = (node) => {
+    [...node.children].forEach((child) => {
+      if (!allowedTags.has(child.tagName)) {
+        child.replaceWith(...child.childNodes);
+        return;
+      }
+      [...child.attributes].forEach((attr) => {
+        const name = attr.name.toLowerCase();
+        if (name === "style") {
+          const alignMatch = attr.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
+          child.setAttribute("style", alignMatch ? `text-align:${alignMatch[1].toLowerCase()};` : "");
+        } else {
+          child.removeAttribute(attr.name);
+        }
+      });
+      cleanNode(child);
+    });
+  };
+
+  cleanNode(doc.body);
+  return doc.body.innerHTML;
+}
+
+document.querySelectorAll(".rte-toolbar").forEach((toolbar) => {
+  const targetId = toolbar.dataset.target;
+  const editor = document.getElementById(targetId);
+  if (!editor) return;
+
+  toolbar.querySelectorAll(".rte-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      editor.focus();
+      const cmd = btn.dataset.cmd;
+
+      if (cmd === "insertHorizontalReadLine") {
+        document.execCommand("insertHTML", false, "<p><br></p>");
+        return;
+      }
+
+      if (cmd === "insertTable") {
+        const rows = Math.max(1, Math.min(20, parseInt(prompt("કેટલી હરોળ (Rows) જોઈએ છે?", "3") || "0", 10)));
+        const cols = Math.max(1, Math.min(10, parseInt(prompt("કેટલા ખાના / કૉલમ (Columns) જોઈએ છે?", "3") || "0", 10)));
+        if (!rows || !cols) return;
+
+        let html = "<table><thead><tr>";
+        for (let c = 0; c < cols; c++) html += `<th>મુદ્દો ${c + 1}</th>`;
+        html += "</tr></thead><tbody>";
+        for (let r = 0; r < rows; r++) {
+          html += "<tr>";
+          for (let c = 0; c < cols; c++) html += "<td>&nbsp;</td>";
+          html += "</tr>";
+        }
+        html += "</tbody></table><p><br></p>";
+
+        document.execCommand("insertHTML", false, html);
+        return;
+      }
+
+      document.execCommand(cmd, false, null);
+    });
+  });
+});
+
+function setEditorContentFromTemplate(tpl) {
+  const editor = document.getElementById("tplDetailEditor");
+  if (!editor) return;
+  const raw = tpl?.body ?? tpl?.detail ?? "";
+  editor.innerHTML = /<[a-z][\s\S]*>/i.test(raw) ? sanitizeRichHtml(raw) : plainTextToEditorHtml(raw);
+}
+
+function getSanitizedEditorHtml(editorId = "tplDetailEditor") {
+  const editor = document.getElementById(editorId);
+  return editor ? sanitizeRichHtml(editor.innerHTML) : "";
+}
+
+
+
+
+
+
 // Search
 document.getElementById("btnSearch").addEventListener("click", async () => {
   const q = document.getElementById("globalSearch").value.trim().toLowerCase();
