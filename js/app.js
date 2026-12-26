@@ -153,6 +153,18 @@ document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("cli
 document.getElementById("btnHelpSupport").addEventListener("click", () => openModal("helpModal"));
 document.getElementById("btnLogout").addEventListener("click", () => { sessionStorage.removeItem("tharav_session"); window.location.href = "index.html"; });
 
+
+// અહીં આ બે સુધારા ઉમેરો:
+document.getElementById("btnInfoGuide")?.addEventListener("click", () => openModal("infoModal"));
+
+document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) {
+      backdrop.classList.add("hidden");
+    }
+  });
+});
+
 // Sabha tabs
 document.getElementById("tabGramsabha").addEventListener("click", () => switchSabha("gramsabha"));
 document.getElementById("tabSamanyasabha").addEventListener("click", () => switchSabha("samanyasabha"));
