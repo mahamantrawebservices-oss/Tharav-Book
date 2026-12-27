@@ -155,5 +155,40 @@
 
   <script src="js/locations.js"></script>
   <script type="module" src="js/admin.js"></script>
+
+<div id="emailComposerModal" class="modal-backdrop hidden" style="position:fixed;inset:0;background:rgba(15,23,42,0.65);display:grid;place-items:center;z-index:60;padding:16px;">
+  <div style="background:#ffffff;color:#0f172a;max-width:640px;width:100%;border-radius:12px;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,0.28);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+      <h3 style="margin:0;">ગ્રામ પંચાયત ઈમેલ તૈયાર કરો</h3>
+      <button type="button" id="btnCloseEmailModal" class="btn-secondary">બંધ કરો</button>
+    </div>
+
+    <div class="form-group" style="margin-bottom:10px;">
+      <label for="emailToInput">રિસીપિયન્ટ ઈમેલ આઈડી</label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="emailToInput" readonly style="flex:1;" />
+        <button type="button" id="btnCopyEmailAddr" class="btn-primary">ઈમેલ કોપી કરો</button>
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-bottom:10px;">
+      <label for="emailSubjectInput">વિષય (Subject)</label>
+      <input type="text" id="emailSubjectInput" readonly />
+    </div>
+
+    <div class="form-group" style="margin-bottom:14px;">
+      <label for="emailBodyTextarea">ઈમેલ મેસેજ</label>
+      <textarea id="emailBodyTextarea" rows="13" readonly style="width:100%;font-family:inherit;line-height:1.6;"></textarea>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+      <button type="button" id="btnCopyBodyOnly" class="btn-secondary">માત્ર મેસેજ કોપી કરો</button>
+      <button type="button" id="btnCopyFullEmail" class="btn-success">આખો ઈમેલ કોપી કરો</button>
+    </div>
+  </div>
+</div>
+
+
+  
 </body>
 </html>
