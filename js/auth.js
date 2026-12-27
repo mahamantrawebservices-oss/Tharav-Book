@@ -18,10 +18,82 @@ async function ensureAuth() {
 
 const msgEl = document.getElementById("authMessage");
 function showMsg(text, isError = false) {
+  if (!msgEl) return;
   msgEl.textContent = text;
   msgEl.className = `alert ${isError ? "alert-error" : "alert-info"}`;
   msgEl.classList.remove("hidden");
 }
+
+// 0. Tabs switching (Login / Register / Forgot)
+const tabButtons = document.querySelectorAll(".tab-btn[data-tab]");
+const formsByTab = {
+  login: document.getElementById("loginForm"),
+  register: document.getElementById("registerForm"),
+  forgot: document.getElementById("forgotForm")
+};
+
+function switchAuthTab(tabName) {
+  tabButtons.forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === tabName));
+  Object.entries(formsByTab).forEach(([key, form]) => {
+    form?.classList.toggle("hidden", key !== tabName);
+  });
+  msgEl?.classList.add("hidden");
+}
+
+tabButtons.forEach((btn) => {
+  btn.addEventListener("click", () => switchAuthTab(btn.dataset.tab));
+});
+
+// QR Payment Modal + regFields unlock
+const qrModal = document.getElementById("qrPaymentModal");
+const regFields = document.getElementById("regFields");
+const regTxnId = document.getElementById("regTxnId");
+const modalTxnInput = document.getElementById("modalTxnInput");
+const regPaymentStatus = document.getElementById("regPaymentStatus");
+
+document.getElementById("btnOpenQrModal")?.addEventListener("click", () => {
+  if (modalTxnInput && regTxnId?.value) modalTxnInput.value = regTxnId.value;
+  qrModal?.classList.remove("hidden");
+});
+
+document.getElementById("btnCloseQrModal")?.addEventListener("click", () => {
+  qrModal?.classList.add("hidden");
+});
+
+document.getElementById("btnConfirmTxnToForm")?.addEventListener("click", () => {
+  const txn = (modalTxnInput?.value || "").trim();
+  if (!txn) {
+    showMsg("કૃપા કરીને Transaction ID / UTR દાખલ કરો.", true);
+    return;
+  }
+  if (regTxnId) regTxnId.value = txn;
+  if (regFields) regFields.disabled = false;
+  if (regPaymentStatus) regPaymentStatus.textContent = `Transaction ID નોંધાયો: ${txn}`;
+  qrModal?.classList.add("hidden");
+  msgEl?.classList.add("hidden");
+});
+
+// District -> Taluka helper (જો locations.js એ પોતે populate ન કર્યું હોય તો)
+const distSel = document.getElementById("regDistrict");
+const talSel = document.getElementById("regTaluka");
+const locData = window.GUJARAT_LOCATIONS || window.LOCATIONS || null;
+
+if (distSel && locData && distSel.options.length <= 1) {
+  Object.keys(locData).forEach((dist) => {
+    const opt = document.createElement("option");
+    opt.value = dist;
+    opt.textContent = dist;
+    distSel.appendChild(opt);
+  });
+}
+
+distSel?.addEventListener("change", () => {
+  if (!talSel || !locData) return;
+  const list = locData[distSel.value] || [];
+  talSel.innerHTML = '<option value="">તાલુકો પસંદ કરો</option>' +
+    list.map((t) => `<option value="${t}">${t}</option>`).join("");
+  talSel.disabled = list.length === 0;
+});
 
 // 1. Login
 document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
@@ -50,8 +122,9 @@ document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
       district: data.district || "",
       email: data.email || ""
     }));
-    window.location.href = "dashboard.html"; // તમારું મુખ્ય પેજ
+    window.location.href = "dashboard.html";
   } catch (err) {
+    console.error("Login error:", err);
     showMsg("લોગિન દરમિયાન ભૂલ આવી: " + (err.message || "permission-denied"), true);
   }
 });
@@ -65,6 +138,10 @@ document.getElementById("registerForm")?.addEventListener("submit", async (e) =>
   const taluka = document.getElementById("regTaluka").value;
   const email = document.getElementById("regEmail").value.trim();
   const transactionId = document.getElementById("regTxnId").value.trim();
+
+  if (!transactionId) {
+    return showMsg("પહેલા QR કોડ પરથી Transaction ID દાખલ કરો.", true);
+  }
 
   try {
     const user = await ensureAuth();
@@ -88,7 +165,11 @@ document.getElementById("registerForm")?.addEventListener("submit", async (e) =>
       createdAt: serverTimestamp()
     });
     showMsg("રજીસ્ટ્રેશન રિક્વેસ્ટ સફળતાપૂર્વક મોકલાઈ ગઈ છે. 24 કલાકમાં પાસકી મળશે.");
+    e.target.reset();
+    if (regFields) regFields.disabled = true;
+    if (regPaymentStatus) regPaymentStatus.textContent = "પહેલા ₹800 પેમેન્ટ અને Transaction ID દાખલ કરો.";
   } catch (err) {
+    console.error("Register error:", err);
     showMsg("રજીસ્ટ્રેશનમાં ભૂલ આવી: " + (err.message || "permission-denied"), true);
   }
 });
@@ -108,7 +189,9 @@ document.getElementById("forgotForm")?.addEventListener("submit", async (e) => {
       createdAt: serverTimestamp()
     });
     showMsg("નવી પાસકી માટે રિક્વેસ્ટ મોકલાઈ ગઈ છે.");
+    e.target.reset();
   } catch (err) {
+    console.error("Forgot error:", err);
     showMsg("રિક્વેસ્ટ મોકલવામાં ભૂલ આવી: " + (err.message || "permission-denied"), true);
   }
 });
