@@ -54,6 +54,16 @@
           <button type="button" id="btnOpenQrModal" class="btn-warning">QR કોડ જુઓ (₹800)</button>
         </div>
 
+        <div class="alert alert-info" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="regPaymentStatus">પહેલા ₹800 પેમેન્ટ અને Transaction ID દાખલ કરો.</span>
+          <button type="button" id="btnOpenQrModal" class="btn-warning">QR કોડ જુઓ (₹800)</button>
+        </div>
+
+        <div style="background:#dc2626;color:#ffffff;padding:10px 12px;border-radius:8px;font-size:13px;font-weight:600;line-height:1.5;margin-bottom:12px;">
+          મહત્વની સૂચના: તમારો Transaction ID / UTR ડબલ ચેક કરી અને સાચો ID જ ભરવો, જેથી પેમેન્ટ અને રજીસ્ટ્રેશન કન્ફર્મેશન ઝડપથી થઈ શકે.
+        </div>
+
+        
         <fieldset id="regFields" disabled style="border:none;padding:0;margin:0;">
           <div class="form-group">
             <label for="regTxnId">ટ્રાન્ઝેક્શન ID (Transaction ID / UTR) *</label>
@@ -111,6 +121,15 @@
       </form>
 
       <div id="authMessage" class="alert hidden"></div>
+
+      <div id="postRegHighlightBox" style="background:#facc15;color:#111827;border:1px solid #eab308;border-radius:10px;padding:12px 14px;margin-top:12px;font-size:13px;line-height:1.6;">
+        <div style="font-weight:700;margin-bottom:4px;">
+          રજીસ્ટ્રેશન બાદ નોંધ: 24 કલાકમાં કન્ફર્મેશન અને ચકાસણી બાદ પાસકી મળશે.
+        </div>
+        <div>
+          જો તમે તમારી રજીસ્ટ્રેશન રિક્વેસ્ટ ઝડપથી એપ્રોવ કરાવવા માંગતા હો, તો <strong>mahamantrawebservices@gmail.com</strong> પર તમારા પેમેન્ટનો સ્ક્રીનશોટ મોકલી આપો અને સાથે <strong>તાલુકો, જિલ્લો અને ગ્રામ પંચાયતનું નામ</strong> પણ લખી મોકલો.
+        </div>
+      </div>
 
      
     </div>
