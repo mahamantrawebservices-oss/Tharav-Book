@@ -45,7 +45,7 @@ function formatTxnDateTime(ts) {
   });
 }
 
-const THARAV_APP_URL = "https://mahamantrawebservices-oss.github.io/Tharav-Book/index.html";
+const THARAV_APP_URL = "https://tcmguidegujarat.blogspot.com/2026/12/tharav-book.html";
 
 function buildEmailDraft(p) {
   const passText = p.currentPasskey || "(હજુ જનરેટ થઈ નથી)";
