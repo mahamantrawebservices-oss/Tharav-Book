@@ -17,10 +17,24 @@ async function ensureAuth() {
 }
 
 const msgEl = document.getElementById("authMessage");
-function showMsg(text, isError = false) {
+function showMsg(text, isError = false, isRegSuccess = false) {
   if (!msgEl) return;
   msgEl.textContent = text;
-  msgEl.className = `alert ${isError ? "alert-error" : "alert-info"}`;
+
+  if (isRegSuccess) {
+    msgEl.className = "alert";
+    msgEl.style.setProperty("background-color", "#facc15", "important");
+    msgEl.style.setProperty("color", "#111827", "important");
+    msgEl.style.setProperty("border", "1px solid #eab308", "important");
+    msgEl.style.setProperty("font-weight", "700", "important");
+  } else {
+    msgEl.style.removeProperty("background-color");
+    msgEl.style.removeProperty("color");
+    msgEl.style.removeProperty("border");
+    msgEl.style.removeProperty("font-weight");
+    msgEl.className = `alert ${isError ? "alert-error" : "alert-info"}`;
+  }
+
   msgEl.classList.remove("hidden");
 }
 
@@ -164,7 +178,12 @@ document.getElementById("registerForm")?.addEventListener("submit", async (e) =>
       paymentSubmittedAt: serverTimestamp(),
       createdAt: serverTimestamp()
     });
-    showMsg("રજીસ્ટ્રેશન રિક્વેસ્ટ સફળતાપૂર્વક મોકલાઈ ગઈ છે. 24 કલાકમાં પાસકી મળશે.");
+    showMsg(
+      "રજીસ્ટ્રેશન રિક્વેસ્ટ સફળતાપૂર્વક મોકલાઈ ગઈ છે. 24 કલાકમાં પાસકી મળશે.",
+      false,
+      true
+    );
+    
     e.target.reset();
     if (regFields) regFields.disabled = true;
     if (regPaymentStatus) regPaymentStatus.textContent = "પહેલા ₹800 પેમેન્ટ અને Transaction ID દાખલ કરો.";
