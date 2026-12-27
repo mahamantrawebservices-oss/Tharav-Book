@@ -45,14 +45,90 @@ function formatTxnDateTime(ts) {
   });
 }
 
-function buildMailtoHref(p) {
+const THARAV_APP_URL = "https://mahamantrawebservices-oss.github.io/Tharav-Book/index.html";
+
+function buildEmailDraft(p) {
   const passText = p.currentPasskey || "(હજુ જનરેટ થઈ નથી)";
-  const subject = `ઠરાવ બુક — ${p.name} ગ્રામ પંચાયત પાસકી`;
-  const body =
-    `નમસ્તે,\n\n${p.name} ગ્રામ પંચાયત (LGD Code: ${p.lgdCode}) ની વિગતો:\n` +
-    `LGD કોડ: ${p.lgdCode}\nપાસકી (Passkey): ${passText}\n\nકૃપા કરીને આ પાસકી સુરક્ષિત રાખશો.`;
-  return `mailto:${encodeURIComponent(p.email || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const txnText = p.transactionId || "—";
+  const subject = `ઠરાવ બુક (TCM Guide) — ${p.name || ""} ગ્રામ પંચાયત લોગિન ક્રેડેન્શિયલ્સ`;
+  const body = [
+    "નમસ્કાર,",
+    "",
+    "ઠરાવ બુક (TCM Guide) માં તમારું હાર્દિક સ્વાગત છે. તમારું ટ્રાન્ઝેક્શન વેરીફાય કરવામાં આવેલ છે અને તમારા લોગિન ક્રેડેન્શિયલ્સ આ મુજબ છે:",
+    "",
+    `• જિલ્લો: ${p.district || "—"}`,
+    `• તાલુકો: ${p.taluka || "—"}`,
+    `• ગ્રામ પંચાયત: ${p.name || "—"}`,
+    `• LGD કોડ: ${p.lgdCode || "—"}`,
+    `• ટ્રાન્ઝેક્શન ID: ${txnText}`,
+    `• પાસકી (Passkey): ${passText}`,
+    "",
+    "મહત્વની સૂચનાઓ:",
+    "1. આ પાસકી અત્યંત ગોપનીય અને સુરક્ષિત રાખશો; કોઈપણ વ્યક્તિ સાથે શેર કરવી નહીં.",
+    "2. જો તમે પાસકી ભૂલી જાવ, તો લોગિન પેજ પર 'ફોરગેટ પાસકી' વિકલ્પમાં જઈને નવી પાસકી માટે રિક્વેસ્ટ મોકલી શકો છો.",
+    "3. તમારા ડિવાઈસ પર લોગિન કર્યા બાદ નિયમિત ઠરાવ અને PDF/પ્રિન્ટ નકલ સાચવતા રહેશો.",
+    "",
+    "ઠરાવ બુક એપ્લિકેશન લિંક:",
+    THARAV_APP_URL,
+    "",
+    "આભાર,",
+    "TCM Guide Gujarat"
+  ].join("\n");
+
+  return {
+    to: p.email || "",
+    subject,
+    body,
+    fullText: `To: ${p.email || ""}\nSubject: ${subject}\n\n${body}`
+  };
 }
+
+function openEmailModal(p) {
+  const draft = buildEmailDraft(p);
+  document.getElementById("emailToInput").value = draft.to;
+  document.getElementById("emailSubjectInput").value = draft.subject;
+  document.getElementById("emailBodyTextarea").value = draft.body;
+  document.getElementById("emailComposerModal")?.classList.remove("hidden");
+}
+
+async function copyTextWithToast(text, successMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(successMsg);
+  } catch {
+    showToast("કોપી કરવામાં સમસ્યા આવી; બોક્સમાંથી મેન્યુઅલી કોપી કરો.", "error");
+  }
+}
+
+document.getElementById("btnCloseEmailModal")?.addEventListener("click", () => {
+  document.getElementById("emailComposerModal")?.classList.add("hidden");
+});
+
+document.getElementById("emailComposerModal")?.addEventListener("click", (e) => {
+  if (e.target.id === "emailComposerModal") {
+    e.currentTarget.classList.add("hidden");
+  }
+});
+
+document.getElementById("btnCopyEmailAddr")?.addEventListener("click", () => {
+  const addr = document.getElementById("emailToInput")?.value || "";
+  copyTextWithToast(addr, "ઈમેલ આઈડી કોપી થઈ ગઈ.");
+});
+
+document.getElementById("btnCopyBodyOnly")?.addEventListener("click", () => {
+  const body = document.getElementById("emailBodyTextarea")?.value || "";
+  copyTextWithToast(body, "ઈમેલ મેસેજ કોપી થઈ ગયો.");
+});
+
+document.getElementById("btnCopyFullEmail")?.addEventListener("click", () => {
+  const to = document.getElementById("emailToInput")?.value || "";
+  const subject = document.getElementById("emailSubjectInput")?.value || "";
+  const body = document.getElementById("emailBodyTextarea")?.value || "";
+  const full = `To: ${to}\nSubject: ${subject}\n\n${body}`;
+  copyTextWithToast(full, "ઈમેલ આઈડી સાથે આખો ઈમેલ કોપી થઈ ગયો.");
+});
+
+
 
 function showToast(msg, type = "info") {
   toastEl.textContent = msg;
@@ -300,15 +376,11 @@ function bindRowEvents() {
     });
   });
 
-  document.querySelectorAll("[data-email-lgd]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+ document.querySelectorAll("[data-email-lgd]").forEach((btn) => {
+    btn.addEventListener("click", () => {
       const p = byLgd[btn.dataset.emailLgd];
       if (!p) return;
-      const href = buildMailtoHref(p);
-      window.location.href = href;
-      const bodyPart = decodeURIComponent(href.split("body=")[1] || "");
-      await navigator.clipboard?.writeText(bodyPart).catch(() => {});
-      showToast(`${p.email || ""} માટે ઈમેલ તૈયાર છે (મેસેજ કોપી પણ થયો).`);
+      openEmailModal(p);
     });
   });
 }
