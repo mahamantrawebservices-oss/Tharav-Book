@@ -10,6 +10,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 let pendingAction = null;
+let activePanchayatTab = "pending"; // "pending" | "active" | "all"
 let allPanchayats = [];
 let allRequests = [];
 let currentAdminUser = null;
@@ -221,6 +222,19 @@ const fDistrict = document.getElementById("admFilterDistrict");
 const fTaluka = document.getElementById("admFilterTaluka");
 const fStatus = document.getElementById("admFilterStatus");
 
+
+document.querySelectorAll("[data-p-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activePanchayatTab = btn.dataset.pTab;
+    document.querySelectorAll("[data-p-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.pTab === activePanchayatTab);
+    });
+    renderFilteredTables();
+  });
+});
+
+
+
 function populateAdminDistricts() {
   const dists = Array.from(
     new Set([...Object.keys(window.LOCATION_DATA || {}), ...allPanchayats.map((p) => p.district).filter(Boolean)])
@@ -281,26 +295,61 @@ function renderFilteredTables() {
     ? Object.values((window.LOCATION_DATA && window.LOCATION_DATA[dVal]) || {}).reduce((s, arr) => s + arr.length, 0)
     : 0;
 
-  const filteredP = allPanchayats.filter((p) => {
+  // Location & status dropdown filter (before tab split)
+  const scopedP = allPanchayats.filter((p) => {
     if (dVal && p.district !== dVal) return false;
     if (tVal && p.taluka !== tVal) return false;
     if (sVal && p.status !== sVal) return false;
     return true;
   });
 
-  const filteredLgds = new Set(filteredP.map((p) => p.lgdCode));
-  const filteredReq = allRequests.filter((r) => {
-    if (!dVal && !tVal) return true;
-    return filteredLgds.has(r.lgdCode);
+  const pendingCount = scopedP.filter((p) => p.status === "pending").length;
+  const approvedCount = scopedP.filter((p) => p.status === "active").length;
+
+  const tabAllEl = document.getElementById("tabAllP");
+  const tabPendEl = document.getElementById("tabPendingP");
+  const tabApprEl = document.getElementById("tabApprovedP");
+  if (tabAllEl) tabAllEl.textContent = `બધી (${scopedP.length})`;
+  if (tabPendEl) tabPendEl.textContent = `પેન્ડિંગ રિક્વેસ્ટ (${pendingCount})`;
+  if (tabApprEl) tabApprEl.textContent = `એપ્રોવ્ડ (${approvedCount})`;
+
+  const filteredP = scopedP.filter((p) => {
+    if (activePanchayatTab === "pending") return p.status === "pending";
+    if (activePanchayatTab === "active") return p.status === "active";
+    return true;
   });
 
-  const pendingInScope = filteredP.filter((p) => p.status === "pending").length;
+  // માત્ર Approved (active) પંચાયતોની જ ફોરગેટ પાસકી રિક્વેસ્ટ્સ સ્વીકારવી/દર્શાવવી
+  const activeLgds = new Set(
+    allPanchayats.filter((p) => p.status === "active").map((p) => p.lgdCode)
+  );
+  const scopedLgds = new Set(scopedP.map((p) => p.lgdCode));
+
+  let unapprovedReqCount = 0;
+  const filteredReq = allRequests.filter((r) => {
+    if (!activeLgds.has(r.lgdCode)) {
+      unapprovedReqCount += 1;
+      return false;
+    }
+    if (!dVal && !tVal) return true;
+    return scopedLgds.has(r.lgdCode);
+  });
+
+  const reqNoteEl = document.getElementById("reqSkippedNote");
+  if (reqNoteEl) {
+    reqNoteEl.textContent = unapprovedReqCount > 0
+      ? `(${unapprovedReqCount} બિન-એપ્રોવ્ડ રિક્વેસ્ટ છુપાવેલ છે)`
+      : "";
+  }
+
+  const pendingInScope = scopedP.filter((p) => p.status === "pending").length;
   document.getElementById("adminStatsBar").innerHTML = `
-    <span><strong>દર્શાવેલ પંચાયતો:</strong> ${filteredP.length}</span>
-    <span><strong>રિક્વેસ્ટ્સ (Pending):</strong> ${pendingInScope}</span>
+    <span><strong>દર્શાવેલ પંચાયતો (${activePanchayatTab}):</strong> ${filteredP.length}</span>
+    <span><strong>પેન્ડિંગ:</strong> ${pendingInScope}</span>
+    <span><strong>એપ્રોવ્ડ:</strong> ${approvedCount}</span>
     <span><strong>ફોરગેટ રિક્વેસ્ટ્સ:</strong> ${filteredReq.length}</span>
     ${dVal ? `<span><strong>${esc(dVal)} જિલ્લામાં ગામો (Locations list):</strong> ${districtVillagesCount}</span>` : ""}
-    ${tVal ? `<span><strong>${esc(tVal)} તાલુકામાં પંચાયતો:</strong> ${filteredP.length}</span>` : ""}
+    ${tVal ? `<span><strong>${esc(tVal)} તાલુકામાં પંચાયતો:</strong> ${scopedP.length}</span>` : ""}
   `;
 
   document.getElementById("requestsTbody").innerHTML = filteredReq.length
@@ -308,10 +357,15 @@ function renderFilteredTables() {
         <tr>
           <td><strong>${esc(r.lgdCode)}</strong></td>
           <td>${esc(r.email)}</td>
-          <td><span class="pill pill-pending">${esc(r.status || "pending")}</span></td>
-          <td><button type="button" class="btn-warning" data-req-passkey="${esc(r.lgdCode)}" data-req-id="${esc(r.id)}">નવી પાસકી જનરેટ કરો</button></td>
+          <td><span class="pill pill-active">Approved GP</span></td>
+          <td>
+            <div class="action-row">
+              <button type="button" class="btn-warning" data-req-passkey="${esc(r.lgdCode)}" data-req-id="${esc(r.id)}">નવી પાસકી જનરેટ કરો</button>
+              <button type="button" class="btn-danger" data-req-delete="${esc(r.id)}" data-req-lgd="${esc(r.lgdCode)}">Delete</button>
+            </div>
+          </td>
         </tr>`).join("")
-    : `<tr><td colspan="4" style="text-align:center;color:#6b7280;">કોઈ રિક્વેસ્ટ નથી.</td></tr>`;
+    : `<tr><td colspan="4" style="text-align:center;color:#6b7280;">કોઈ એપ્રોવ્ડ GP ની ફોરગેટ રિક્વેસ્ટ નથી.</td></tr>`;
 
   document.getElementById("panchayatsTbody").innerHTML = filteredP.length
     ? filteredP.map((p) => {
@@ -334,7 +388,7 @@ function renderFilteredTables() {
               <div class="action-row">
                 ${p.status === "pending" ? `<button type="button" class="btn-success" data-act="approve" data-lgd="${esc(p.lgdCode)}">Approve</button>` : ""}
                 <button type="button" class="btn-primary" data-act="passkey" data-lgd="${esc(p.lgdCode)}">Passkey</button>
-                <button type="button" class="btn-success" data-email-lgd="${esc(p.lgdCode)}" title="ઈમેલ એપમાં મોકલો">Email</button>
+                <button type="button" class="btn-success" data-email-lgd="${esc(p.lgdCode)}" title="ઈમેલ પોપઅપ ખોલો">Email</button>
                 <button type="button" class="btn-secondary" data-copy-lgd="${esc(p.lgdCode)}">Copy Mail</button>
                 <button type="button" class="btn-warning" data-act="toggle" data-lgd="${esc(p.lgdCode)}">${p.status === "disabled" ? "ચાલુ" : "બંધ"}</button>
                 <button type="button" class="btn-secondary" data-act="email" data-lgd="${esc(p.lgdCode)}">Email Edit</button>
@@ -343,7 +397,7 @@ function renderFilteredTables() {
             </td>
           </tr>`;
       }).join("")
-    : `<tr><td colspan="9" style="text-align:center;color:#6b7280;">કોઈ ગ્રામ પંચાયત નથી.</td></tr>`;
+    : `<tr><td colspan="9" style="text-align:center;color:#6b7280;">આ ટેબમાં કોઈ ગ્રામ પંચાયત નથી.</td></tr>`;
 
   bindRowEvents();
 }
@@ -383,7 +437,20 @@ function bindRowEvents() {
       openEmailModal(p);
     });
   });
+
+document.querySelectorAll("[data-req-delete]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const reqId = btn.dataset.reqDelete;
+      const lgdCode = btn.dataset.reqLgd || "";
+      const p = byLgd[lgdCode] || { lgdCode, name: lgdCode, email: "", currentPasskey: "" };
+      openActionModal({ type: "deleteRequest", lgdCode, reqId, panchayat: p });
+    });
+  });  
+
+
+  
 }
+
 
 function openActionModal(action) {
   pendingAction = action;
@@ -397,7 +464,9 @@ function openActionModal(action) {
     passkey: "નવી પાસકી જનરેટ કરો",
     toggle: "એક્સેસ સ્થિતિ બદલો",
     email: "ઈમેલ આઈડી અપડેટ કરો",
+    deleteRequest: "ફોરગેટ પાસકી રિક્વેસ્ટ ડિલીટ કરો",
     delete: "ગ્રામ પંચાયત ડિલીટ કરો"
+    
   };
   const txnInfo = action.panchayat.transactionId ? ` | Txn ID: ${action.panchayat.transactionId}` : "";
   document.getElementById("actionModalTitle").textContent = titles[action.type] || "કન્ફર્મેશન";
@@ -456,6 +525,9 @@ document.getElementById("btnConfirmAction").addEventListener("click", async () =
       if (!email) return showToast("ઈમેલ આઈડી જરૂરી છે.", "error");
       await setDoc(pRef, { email }, { merge: true });
       showToast("ઈમેલ અપડેટ થઈ ગયું.");
+    } else if (type === "deleteRequest") {
+      if (reqId) await deleteDoc(doc(db, "requests", reqId));
+      showToast("ફોરગેટ પાસકી રિક્વેસ્ટ ડિલીટ થઈ.");
     } else if (type === "delete") {
       await deleteDoc(pRef);
       showToast("ગ્રામ પંચાયત ડિલીટ થઈ.");
