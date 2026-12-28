@@ -42,7 +42,23 @@
   display: none;
 }
   
-  
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .tab-filter-btn {
+      padding: 7px 14px; border: 1px solid #cbd5e1; background: #f8fafc;
+      color: #0f172a; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .tab-filter-btn.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    .table-scroll-box {
+      max-height: 620px; /* આશરે 10-15 પંચાયતો દેખાય તેટલી ઊંચાઈ */
+      overflow: auto;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+    .table-scroll-box table.admin-table thead th {
+      position: sticky; top: 0; z-index: 2; background: #f3f4f6;
+    }
+
+    
   </style>
 </head>
 <body>
@@ -109,33 +125,50 @@
       <div id="adminStatsBar" class="stats-bar"></div>
     </section>
 
-    <section class="panel">
-      <h3 style="margin-top:0;">ફોરગેટ પાસકી રિક્વેસ્ટ્સ</h3>
-      <table class="admin-table">
-        <thead><tr><th>LGD કોડ</th><th>ઈમેલ</th><th>સ્થિતિ</th><th>કાર્યવાહી</th></tr></thead>
-        <tbody id="requestsTbody"></tbody>
-      </table>
+   <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <h3 style="margin:0;">ફોરગેટ પાસકી રિક્વેસ્ટ્સ (માત્ર Approved / Active પંચાયતો)</h3>
+        <small id="reqSkippedNote" style="color:#6b7280;"></small>
+      </div>
+      <div class="table-scroll-box" style="max-height:320px;">
+        <table class="admin-table" style="min-width:680px;">
+          <thead><tr><th>LGD કોડ</th><th>ઈમેલ</th><th>સ્થિતિ</th><th>કાર્યવાહી</th></tr></thead>
+          <tbody id="requestsTbody"></tbody>
+        </table>
+      </div>
     </section>
 
-    <section class="panel">
-      <h3 style="margin-top:0;">નોંધાયેલ ગ્રામ પંચાયતો</h3>
-      <table class="admin-table">
-        <thead>
-          <tr>
-            <th>LGD કોડ</th>
-            <th>ગ્રામ પંચાયત</th>
-            <th>તાલુકો / જિલ્લો</th>
-            <th>ઈમેલ</th>
-            <th>Transaction ID</th>
-            <th>Date &amp; Time</th>
-            <th>હાલની પાસકી</th>
-            <th>સ્થિતિ</th>
-            <th>બટનો</th>
-          </tr>
-        </thead>
-        <tbody id="panchayatsTbody"></tbody>
-      </table>
+<section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h3 style="margin:0;">નોંધાયેલ ગ્રામ પંચાયતો</h3>
+        <div class="admin-tabs" role="tablist">
+          <button type="button" class="tab-filter-btn" data-p-tab="all" id="tabAllP">બધી (0)</button>
+          <button type="button" class="tab-filter-btn active" data-p-tab="pending" id="tabPendingP">પેન્ડિંગ રિક્વેસ્ટ (0)</button>
+          <button type="button" class="tab-filter-btn" data-p-tab="active" id="tabApprovedP">એપ્રોવ્ડ (0)</button>
+        </div>
+      </div>
+      <div class="table-scroll-box">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>LGD કોડ</th>
+              <th>ગ્રામ પંચાયત</th>
+              <th>તાલુકો / જિલ્લો</th>
+              <th>ઈમેલ</th>
+              <th>Transaction ID</th>
+              <th>Date &amp; Time</th>
+              <th>હાલની પાસકી</th>
+              <th>સ્થિતિ</th>
+              <th>બટનો</th>
+            </tr>
+          </thead>
+          <tbody id="panchayatsTbody"></tbody>
+        </table>
+      </div>
     </section>
+
+
+    
   </div>
 
   <!-- Confirmation Modal (No broken mailto inside popup) -->
