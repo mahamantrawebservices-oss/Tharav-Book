@@ -16,6 +16,10 @@ let editingId = null;
 let templateTargetId = null; // null = new tharav, string = existing tharav
 let pendingNewMeetingAfterClose = false;
 
+// Master list of Sarpanch & Members (loaded from panchayats/{lgdCode})
+let gpMembers = [];
+let gpSarpanch = "";
+
 // Fallback templates (જો js/tharav-templates.js લોડ ન થાય તો)
 const FALLBACK_TEMPLATES_BY_SABHA = {
   gramsabha: [
@@ -262,15 +266,106 @@ function buildPreambleText(m) {
   return `આથી આજ રોજ તારીખ ${m?.date || ""}, વાર ${m?.day || ""} અને સમય ${m?.time || ""} ના રોજ ${m?.chairRole || ""} ${m?.chairName || ""} ના અધ્યક્ષસ્થાને ${sabhaLabel()} યોજાય, જેમાં કોરમ થવાથી સભાની કાર્યવાહી શરૂ કરવામાં આવી.${buildAttendanceSummaryText(m?.attendance)}`;
 }
 
-function formatApprovalQuote(t) {
-  if (t.approvalType === "majority") {
-    return `"ઠરાવ બહુમતીથી મંજૂર" (<span class="vote-for">▲ તરફેણ: ${t.votesFor || 0}</span> | <span class="vote-against">▼ વિરુદ્ધ: ${t.votesAgainst || 0}</span>)`;
+// ---------- Voters pool & Approval quote ----------
+function getVoterPool() {
+  const pool = [];
+  if (gpSarpanch) pool.push(`${gpSarpanch} (સરપંચશ્રી)`);
+  for (const m of gpMembers) {
+    if (m && !pool.includes(m)) pool.push(m);
   }
-  return `"ઠરાવ સર્વાનુમતે મંજૂર"`;
+  return pool;
 }
 
+function formatApprovalQuote(t) {
+  if (t.approvalType !== "majority") {
+    return `"ઠરાવ સર્વાનુમતે મંજૂર"`;
+  }
+  if (currentSabha === "samanyasabha") {
+    const forNames = Array.isArray(t.votesForNames) ? t.votesForNames : [];
+    const againstNames = Array.isArray(t.votesAgainstNames) ? t.votesAgainstNames : [];
+    const forCount = forNames.length || Number(t.votesFor || 0);
+    const againstCount = againstNames.length || Number(t.votesAgainst || 0);
+    const forText = forNames.length ? `${forCount} (${forNames.join(", ")})` : `${forCount}`;
+    const againstText = againstNames.length ? `${againstCount} (${againstNames.join(", ")})` : `${againstCount}`;
+    return `"ઠરાવ બહુમતીથી મંજૂર" (<span class="vote-for">▲ તરફેણ: ${escapeHtml(forText)}</span> | <span class="vote-against">▼ વિરુદ્ધ: ${escapeHtml(againstText)}</span>)`;
+  }
+  return `"ઠરાવ બહુમતીથી મંજૂર" (<span class="vote-for">▲ તરફેણ: ${Number(t.votesFor || 0)}</span> | <span class="vote-against">▼ વિરુદ્ધ: ${Number(t.votesAgainst || 0)}</span>)`;
+}
+
+function buildProposalAndVotingHtml(t, isEditing) {
+  const proposer = t.proposer || "";
+  const seconder = t.seconder || "";
+
+  if (!isEditing) {
+    return `
+      <div style="font-size:13px;color:#1f2937;margin:8px 0 4px;">
+        <strong>દરખાસ્ત મૂકનાર:</strong> ${escapeHtml(proposer || "—")} &nbsp;|&nbsp;
+        <strong>ટેકો આપનાર:</strong> ${escapeHtml(seconder || "—")}
+      </div>
+      <div class="approval-quote">${formatApprovalQuote(t)}</div>
+    `;
+  }
+
+  const voters = getVoterPool();
+  const forSet = new Set(t.votesForNames || []);
+  const againstSet = new Set(t.votesAgainstNames || []);
+
+  const samanyaVoterPicker = voters.length
+    ? `
+      <div class="attendance-box" style="margin-top:8px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div>
+            <strong class="vote-for">તરફેણમાં (નામ પસંદ કરો)</strong>
+            ${voters.map((name) => `
+              <label class="checkbox-row" style="margin:4px 0;">
+                <input type="checkbox" data-vote-for="${escapeAttr(t.id)}" value="${escapeAttr(name)}" ${forSet.has(name) ? "checked" : ""} />
+                <span>${escapeHtml(name)}</span>
+              </label>`).join("")}
+          </div>
+          <div>
+            <strong class="vote-against">વિરોધમાં (નામ પસંદ કરો)</strong>
+            ${voters.map((name) => `
+              <label class="checkbox-row" style="margin:4px 0;">
+                <input type="checkbox" data-vote-against="${escapeAttr(t.id)}" value="${escapeAttr(name)}" ${againstSet.has(name) ? "checked" : ""} />
+                <span>${escapeHtml(name)}</span>
+              </label>`).join("")}
+          </div>
+        </div>
+      </div>`
+    : `<div class="alert alert-info" style="margin-top:8px;">પહેલા ઉપર <strong>"સભ્યો યાદી"</strong> બટનમાંથી સરપંચશ્રી અને સભ્યોના નામ ઉમેરો.</div>`;
+
+  return `
+    <div class="grid-2" style="margin-top:10px;">
+      <div class="form-group" style="margin:0;">
+        <label>દરખાસ્ત મૂકનારનું નામ</label>
+        <input type="text" data-edit-proposer="${escapeAttr(t.id)}" value="${escapeAttr(proposer)}" placeholder="નામ લખો" />
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>ટેકો આપનારનું નામ</label>
+        <input type="text" data-edit-seconder="${escapeAttr(t.id)}" value="${escapeAttr(seconder)}" placeholder="નામ લખો" />
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;">
+      <select data-edit-approval="${escapeAttr(t.id)}" style="width:auto;">
+        <option value="unanimous" ${t.approvalType === "unanimous" ? "selected" : ""}>સર્વાનુમતે મંજૂર</option>
+        <option value="majority" ${t.approvalType === "majority" ? "selected" : ""}>બહુમતીથી મંજૂર</option>
+      </select>
+      ${currentSabha === "gramsabha" ? `
+        <label style="margin:0;">તરફેણમાં: <input type="number" min="0" data-edit-for="${escapeAttr(t.id)}" value="${Number(t.votesFor || 0)}" style="width:95px;display:inline-block;" /></label>
+        <label style="margin:0;">વિરોધમાં: <input type="number" min="0" data-edit-against="${escapeAttr(t.id)}" value="${Number(t.votesAgainst || 0)}" style="width:95px;display:inline-block;" /></label>
+      ` : ""}
+    </div>
+    ${currentSabha === "samanyasabha" ? samanyaVoterPicker : ""}
+  `;
+}
+
+// ---------- 5-Column Expenses Table + Live Total ----------
 function cleanExpenseFooterNote(note = "") {
   return String(note).replace(/ઠરાવ\s*સર્વાનુમતે\s*મંજૂર\.?/g, "").replace(/ઠરાવ\s*બહુમતીથી\s*મંજૂર\.?/g, "").trim();
+}
+
+function calcExpensesTotal(list = []) {
+  return (list || []).reduce((s, r) => s + Number(r.amount || 0), 0);
 }
 
 function buildExpensesTableHtml(t, isEditing = false) {
@@ -279,19 +374,48 @@ function buildExpensesTableHtml(t, isEditing = false) {
   const rows = list.map((ex, idx) => `
     <tr>
       <td>${idx + 1}</td>
-      <td>${isEditing ? `<input data-exp-detail="${t.id}:${idx}" value="${escapeAttr(ex.detail || "")}" />` : escapeHtml(ex.detail || "")}</td>
-      <td>${isEditing ? `<input type="number" data-exp-amt="${t.id}:${idx}" value="${ex.amount || 0}" />` : `₹${Number(ex.amount || 0).toLocaleString("en-IN")}`}</td>
+      <td>${isEditing ? `<input data-exp-detail="${escapeAttr(t.id)}:${idx}" value="${escapeAttr(ex.detail || "")}" placeholder="ખર્ચની વિગત" />` : escapeHtml(ex.detail || "")}</td>
+      <td>${isEditing ? `<input data-exp-voucher="${escapeAttr(t.id)}:${idx}" value="${escapeAttr(ex.voucherNo || "")}" placeholder="વાઉચર નં." />` : escapeHtml(ex.voucherNo || "—")}</td>
+      <td>${isEditing ? `<input data-exp-check="${escapeAttr(t.id)}:${idx}" value="${escapeAttr(ex.checkNo || "")}" placeholder="ચેક નં." />` : escapeHtml(ex.checkNo || "—")}</td>
+      <td>${isEditing ? `<input type="number" step="0.01" data-exp-amt="${escapeAttr(t.id)}:${idx}" value="${Number(ex.amount || 0)}" />` : `₹${Number(ex.amount || 0).toLocaleString("en-IN")}`}</td>
     </tr>`).join("");
-  const total = list.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const total = calcExpensesTotal(list);
   return `
-    <table class="expense-table">
-      <thead><tr><th>ક્રમ</th><th>ખર્ચની વિગત</th><th>રકમ</th></tr></thead>
+    <table class="expense-table" data-exp-table="${escapeAttr(t.id)}">
+      <thead>
+        <tr>
+          <th>ક્રમ</th>
+          <th>ખર્ચની વિગત</th>
+          <th>વાઉચર નંબર</th>
+          <th>ચેક નંબર</th>
+          <th>રકમ</th>
+        </tr>
+      </thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td colspan="2" style="text-align:right;"><strong>કુલ ખર્ચ</strong></td><td><strong>₹${total.toLocaleString("en-IN")}</strong></td></tr></tfoot>
+      <tfoot>
+        <tr>
+          <td colspan="4" style="text-align:right;"><strong>કુલ ખર્ચ</strong></td>
+          <td><strong data-exp-total="${escapeAttr(t.id)}">₹${total.toLocaleString("en-IN")}</strong></td>
+        </tr>
+      </tfoot>
     </table>
-    ${isEditing ? `<button type="button" class="btn-secondary no-print" data-add-exp="${t.id}">+ ખર્ચ લીટી ઉમેરો</button>` : ""}
+    ${isEditing ? `<button type="button" class="btn-secondary no-print" data-add-exp="${escapeAttr(t.id)}">+ ખર્ચ લીટી ઉમેરો</button>` : ""}
     <p style="margin-top:8px;">${escapeHtml(cleanExpenseFooterNote(t.footerNote || ""))}</p>
   `;
+}
+
+function bindLiveExpenseTotals() {
+  tharavList.querySelectorAll("[data-exp-amt]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const [tId] = inp.dataset.expAmt.split(":");
+      let sum = 0;
+      tharavList.querySelectorAll(`[data-exp-amt^="${CSS.escape(tId)}:"]`).forEach((el) => {
+        sum += Number(el.value || 0);
+      });
+      const totalEl = tharavList.querySelector(`[data-exp-total="${CSS.escape(tId)}"]`);
+      if (totalEl) totalEl.textContent = `₹${sum.toLocaleString("en-IN")}`;
+    });
+  });
 }
 
 function buildCopyCertificateFooterHtml() {
@@ -311,7 +435,9 @@ function buildDefaultTharavs(sabhaType) {
     id: "1", muddoNo: "1", tharavNo: "1", parentId: null, type: "normal", isDefault: true,
     muddoTitle: "ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત",
     detail: `આથી આજ રોજ મળેલ ${sabhaType === "gramsabha" ? "ગ્રામસભા" : "સામાન્ય સભા"}માં ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવામાં આવી અને બહાલી આપવામાં આવે છે.`,
-    approvalType: "unanimous", votesFor: 0, votesAgainst: 0, cancelled: null, expenses: []
+    proposer: "", seconder: "",
+    approvalType: "unanimous", votesFor: 0, votesAgainst: 0, votesForNames: [], votesAgainstNames: [],
+    cancelled: null, expenses: []
   }];
   if (sabhaType === "gramsabha") return base;
   return base.concat([{
@@ -319,8 +445,10 @@ function buildDefaultTharavs(sabhaType) {
     muddoTitle: "થયેલ ખર્ચો મંજૂર કરવા બાબત",
     detail: "આથી ગત સામાન્ય સભાથી આજની સામાન્ય સભા સુધી થયેલ ખર્ચો નીચે મુજબ મંજૂર કરવામાં આવે છે.",
     footerNote: "ઉપરોક્ત તમામ ખર્ચો વિગતવાર ચર્ચા વિચારણા અને અંતે મંજૂર કરવામાં આવે છે.",
-    approvalType: "unanimous", votesFor: 0, votesAgainst: 0, cancelled: null,
-    expenses: [{ sr: 1, detail: "", amount: 0 }]
+    proposer: "", seconder: "",
+    approvalType: "unanimous", votesFor: 0, votesAgainst: 0, votesForNames: [], votesAgainstNames: [],
+    cancelled: null,
+    expenses: [{ sr: 1, detail: "", voucherNo: "", checkNo: "", amount: 0 }]
   }]);
 }
 
@@ -330,7 +458,6 @@ const closeModal = (id) => document.getElementById(id)?.classList.add("hidden");
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => closeModal(b.dataset.close)));
 document.getElementById("btnHelpSupport").addEventListener("click", () => openModal("helpModal"));
 document.getElementById("btnLogout").addEventListener("click", () => { sessionStorage.removeItem("tharav_session"); window.location.href = "index.html"; });
-
 document.getElementById("btnInfoGuide")?.addEventListener("click", () => openModal("infoModal"));
 
 document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
@@ -339,6 +466,61 @@ document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
       backdrop.classList.add("hidden");
     }
   });
+});
+
+// ---------- Members & Sarpanch Management Modal ----------
+function renderMembersModalList() {
+  const box = document.getElementById("membersListContainer");
+  if (!box) return;
+  box.innerHTML = gpMembers.length
+    ? gpMembers.map((name, i) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #e2e8f0;">
+          <span>${i + 1}. ${escapeHtml(name)}</span>
+          <button type="button" class="btn-danger" data-del-member="${i}" style="padding:4px 10px;font-size:12px;">કાઢો</button>
+        </div>`).join("")
+    : `<div style="color:#6b7280;">હજુ કોઈ સભ્ય ઉમેરેલ નથી.</div>`;
+
+  box.querySelectorAll("[data-del-member]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      gpMembers.splice(Number(btn.dataset.delMember), 1);
+      renderMembersModalList();
+    });
+  });
+}
+
+document.getElementById("btnOpenMembersModal")?.addEventListener("click", async () => {
+  const snap = await getDoc(doc(db, "panchayats", session.lgdCode));
+  const data = snap.exists() ? snap.data() : {};
+  gpSarpanch = data.sarpanchName || gpSarpanch || "";
+  gpMembers = Array.isArray(data.members) ? [...data.members] : [...gpMembers];
+  const sarpanchInp = document.getElementById("sarpanchNameInput");
+  if (sarpanchInp) sarpanchInp.value = gpSarpanch;
+  renderMembersModalList();
+  openModal("membersModal");
+});
+
+document.getElementById("btnAddMemberItem")?.addEventListener("click", () => {
+  const inp = document.getElementById("memberNewInput");
+  const name = (inp?.value || "").trim();
+  if (!name) return;
+  gpMembers.push(name);
+  inp.value = "";
+  renderMembersModalList();
+});
+
+document.getElementById("btnSaveMembersList")?.addEventListener("click", async () => {
+  gpSarpanch = (document.getElementById("sarpanchNameInput")?.value || "").trim();
+  await setDoc(
+    doc(db, "panchayats", session.lgdCode),
+    { sarpanchName: gpSarpanch, members: gpMembers },
+    { merge: true }
+  );
+  closeModal("membersModal");
+  showToast("સરપંચશ્રી અને સભ્યોની યાદી સેવ થઈ.");
+  if (currentMeetingId) {
+    const cur = meetingsCache.find((m) => m.id === currentMeetingId);
+    renderTharavs(cur?.status === "open");
+  }
 });
 
 // Sabha tabs
@@ -476,7 +658,10 @@ document.getElementById("btnApplyTemplateTharav").addEventListener("click", () =
     const nextNo = String((mainNums.length ? Math.max(...mainNums) : 0) + 1);
     tharavs.push({
       id: nextNo, muddoNo: nextNo, tharavNo: nextNo, parentId: null, type: "normal", isDefault: false,
-      muddoTitle: title, detail, approvalType: "unanimous", votesFor: 0, votesAgainst: 0, cancelled: null, expenses: []
+      muddoTitle: title, detail,
+      proposer: "", seconder: "",
+      approvalType: "unanimous", votesFor: 0, votesAgainst: 0, votesForNames: [], votesAgainstNames: [],
+      cancelled: null, expenses: []
     });
     editingId = nextNo;
   }
@@ -488,6 +673,8 @@ document.getElementById("btnApplyTemplateTharav").addEventListener("click", () =
 async function checkInitialSetup() {
   const snap = await getDoc(doc(db, "panchayats", session.lgdCode));
   const data = snap.exists() ? snap.data() : {};
+  gpSarpanch = data.sarpanchName || "";
+  gpMembers = Array.isArray(data.members) ? [...data.members] : [];
   if (!data.setupStartDate) {
     document.getElementById("setupGpName").value = `${session.name} ગ્રામ પંચાયત`;
     openModal("setupModal");
@@ -593,15 +780,16 @@ function renderTharavs(isOpen) {
             <button type="button" class="rte-btn" data-cmd="removeFormat">Clear</button>
           </div>
           <div id="editDetail_${escapeAttr(t.id)}" contenteditable="true" class="rte-editor" data-edit-detail="${escapeAttr(t.id)}">${renderRichOrPlainHtml(t.detail)}</div>
-          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><select data-edit-approval="${escapeAttr(t.id)}" style="width:auto;"><option value="unanimous" ${t.approvalType === "unanimous" ? "selected" : ""}>સર્વાનુમતે મંજૂર</option><option value="majority" ${t.approvalType === "majority" ? "selected" : ""}>બહુમતીથી મંજૂર</option></select><input type="number" data-edit-for="${escapeAttr(t.id)}" value="${t.votesFor || 0}" style="width:110px;" /><input type="number" data-edit-against="${escapeAttr(t.id)}" value="${t.votesAgainst || 0}" style="width:110px;" /></div>` : `<div class="tharav-rich-detail" style="margin:0 0 8px;">${renderRichOrPlainHtml(t.detail)}</div>`}
+        ` : `<div class="tharav-rich-detail" style="margin:0 0 8px;">${renderRichOrPlainHtml(t.detail)}</div>`}
         ${buildExpensesTableHtml(t, isEditing)}
-        <div class="approval-quote">${formatApprovalQuote(t)}</div>
+        ${buildProposalAndVotingHtml(t, isEditing)}
         ${buildCancelledStampHtml(t)}
       </div>
     `;
     tharavList.appendChild(box);
   });
   tharavList.querySelectorAll(".rte-toolbar").forEach(bindRteToolbar);
+  bindLiveExpenseTotals();
   bindTharavEvents(isOpen);
 }
 
@@ -620,11 +808,23 @@ function buildCancelledStampHtml(t) {
 function bindTharavEvents(isOpen) {
   tharavList.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => { editingId = editingId === b.dataset.edit ? null : b.dataset.edit; renderTharavs(isOpen); }));
   tharavList.querySelectorAll("[data-tpl]").forEach((b) => b.addEventListener("click", () => { const t = tharavs.find((x) => x.id === b.dataset.tpl); if (t) openTemplateModalFor(t.id, t); }));
-  tharavList.querySelectorAll("[data-add-exp]").forEach((b) => b.addEventListener("click", () => { const t = tharavs.find((x) => x.id === b.dataset.addExp); if (!t) return; t.expenses = t.expenses || []; t.expenses.push({ sr: t.expenses.length + 1, detail: "", amount: 0 }); renderTharavs(isOpen); }));
+  tharavList.querySelectorAll("[data-add-exp]").forEach((b) => b.addEventListener("click", () => {
+    const t = tharavs.find((x) => x.id === b.dataset.addExp);
+    if (!t) return;
+    t.expenses = t.expenses || [];
+    t.expenses.push({ sr: t.expenses.length + 1, detail: "", voucherNo: "", checkNo: "", amount: 0 });
+    renderTharavs(isOpen);
+  }));
   tharavList.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => {
     const parent = tharavs.find((x) => x.id === b.dataset.sub); if (!parent) return;
     const nextSubNo = `${parent.tharavNo}/${tharavs.filter((x) => x.parentId === parent.id).length + 1}`;
-    tharavs.push({ id: nextSubNo, muddoNo: nextSubNo, tharavNo: nextSubNo, parentId: parent.id, type: "normal", isDefault: false, muddoTitle: "પેટા-મુદ્દો", detail: "", approvalType: "unanimous", votesFor: 0, votesAgainst: 0, cancelled: null, expenses: [] });
+    tharavs.push({
+      id: nextSubNo, muddoNo: nextSubNo, tharavNo: nextSubNo, parentId: parent.id, type: "normal", isDefault: false,
+      muddoTitle: "પેટા-મુદ્દો", detail: "",
+      proposer: "", seconder: "",
+      approvalType: "unanimous", votesFor: 0, votesAgainst: 0, votesForNames: [], votesAgainstNames: [],
+      cancelled: null, expenses: []
+    });
     tharavs.sort((a, b2) => String(a.tharavNo).localeCompare(String(b2.tharavNo), undefined, { numeric: true }));
     editingId = nextSubNo; renderTharavs(isOpen);
   }));
@@ -635,6 +835,22 @@ function bindTharavEvents(isOpen) {
   }));
   tharavList.querySelectorAll("[data-cancel-closed]").forEach((b) => b.addEventListener("click", () => { document.getElementById("cancelTargetNo").value = b.dataset.cancelClosed; openModal("cancelTharavModal"); }));
   tharavList.querySelectorAll("[data-copy-single]").forEach((b) => b.addEventListener("click", () => openCopyModalFor(currentYear, currentMeetingId, b.dataset.copySingle)));
+
+  // Prevent same member from being ticked in both "For" and "Against"
+  tharavList.querySelectorAll("[data-vote-for]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (!cb.checked) return;
+      const opp = tharavList.querySelector(`[data-vote-against="${CSS.escape(cb.dataset.voteFor)}"][value="${CSS.escape(cb.value)}"]`);
+      if (opp) opp.checked = false;
+    });
+  });
+  tharavList.querySelectorAll("[data-vote-against]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (!cb.checked) return;
+      const opp = tharavList.querySelector(`[data-vote-for="${CSS.escape(cb.dataset.voteAgainst)}"][value="${CSS.escape(cb.value)}"]`);
+      if (opp) opp.checked = false;
+    });
+  });
 }
 
 function collectEditsIntoState() {
@@ -643,17 +859,40 @@ function collectEditsIntoState() {
     const de = document.querySelector(`[data-edit-detail="${CSS.escape(t.id)}"]`);
     if (ti) t.muddoTitle = ti.value;
     if (de) t.detail = de.tagName === "TEXTAREA" ? de.value : sanitizeRichHtml(de.innerHTML);
+
+    const pr = document.querySelector(`[data-edit-proposer="${CSS.escape(t.id)}"]`);
+    const se = document.querySelector(`[data-edit-seconder="${CSS.escape(t.id)}"]`);
+    if (pr) t.proposer = pr.value.trim();
+    if (se) t.seconder = se.value.trim();
+
     const ap = document.querySelector(`[data-edit-approval="${CSS.escape(t.id)}"]`);
-    const fo = document.querySelector(`[data-edit-for="${CSS.escape(t.id)}"]`);
-    const ag = document.querySelector(`[data-edit-against="${CSS.escape(t.id)}"]`);
     if (ap) t.approvalType = ap.value;
-    if (fo) t.votesFor = Number(fo.value || 0);
-    if (ag) t.votesAgainst = Number(ag.value || 0);
+
+    if (currentSabha === "samanyasabha") {
+      const forNames = [...document.querySelectorAll(`[data-vote-for="${CSS.escape(t.id)}"]:checked`)].map((el) => el.value);
+      const againstNames = [...document.querySelectorAll(`[data-vote-against="${CSS.escape(t.id)}"]:checked`)].map((el) => el.value);
+      if (document.querySelector(`[data-vote-for="${CSS.escape(t.id)}"]`)) {
+        t.votesForNames = forNames;
+        t.votesAgainstNames = againstNames;
+        t.votesFor = forNames.length;
+        t.votesAgainst = againstNames.length;
+      }
+    } else {
+      const fo = document.querySelector(`[data-edit-for="${CSS.escape(t.id)}"]`);
+      const ag = document.querySelector(`[data-edit-against="${CSS.escape(t.id)}"]`);
+      if (fo) t.votesFor = Number(fo.value || 0);
+      if (ag) t.votesAgainst = Number(ag.value || 0);
+    }
+
     if (t.type === "expense" && Array.isArray(t.expenses)) {
       t.expenses.forEach((ex, idx) => {
         const dEl = document.querySelector(`[data-exp-detail="${CSS.escape(t.id)}:${idx}"]`);
+        const vEl = document.querySelector(`[data-exp-voucher="${CSS.escape(t.id)}:${idx}"]`);
+        const cEl = document.querySelector(`[data-exp-check="${CSS.escape(t.id)}:${idx}"]`);
         const aEl = document.querySelector(`[data-exp-amt="${CSS.escape(t.id)}:${idx}"]`);
         if (dEl) ex.detail = dEl.value;
+        if (vEl) ex.voucherNo = vEl.value.trim();
+        if (cEl) ex.checkNo = cEl.value.trim();
         if (aEl) ex.amount = Number(aEl.value || 0);
       });
     }
@@ -784,7 +1023,7 @@ document.getElementById("btnSearch").addEventListener("click", async () => {
   resSec.classList.remove("hidden");
 });
 
-// Copy & Print (includes expenses table + signature footer)
+// Copy & Print (includes expenses table + proposer/seconder + signature footer)
 async function openCopyModalFor(year, meetingId, tharavNo) {
   const copyYear = document.getElementById("copyYear");
   const copyMtg = document.getElementById("copyMeetingId");
@@ -842,6 +1081,10 @@ async function renderCopyPreview() {
     <p style="font-size:13px;">${escapeHtml(buildPreambleText(m))}</p>
     <p><strong>મુદ્દા નં. ${escapeHtml(found.muddoNo)}:</strong> ${escapeHtml(found.muddoTitle)}</p>
     <div><strong>ઠરાવ નં. ${escapeHtml(found.tharavNo)}:</strong> ${renderRichOrPlainHtml(found.detail)}</div>
+    <p style="font-size:13px;">
+      <strong>દરખાસ્ત મૂકનાર:</strong> ${escapeHtml(found.proposer || "—")} &nbsp;|&nbsp;
+      <strong>ટેકો આપનાર:</strong> ${escapeHtml(found.seconder || "—")}
+    </p>
     ${buildExpensesTableHtml(found, false)}
     <div class="approval-quote">${formatApprovalQuote(found)}</div>
     ${buildCancelledStampHtml(found)}
