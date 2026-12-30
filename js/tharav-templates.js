@@ -1,6 +1,13 @@
 // js/tharav-templates.js
 window.THARAV_TEMPLATES_BY_MEETING = {
   gram: [
+     {
+      id: "gram-00-blank",
+      label: "ખાલી ઠરાવ (પોતાની રીતે લખવા માટે)",
+      subject: "",
+      body: ""
+    },
+    
     {
       id: "gram-01-minutes",
       label: "ગત ગ્રામસભાની કાર્યવાહીનોંધ બહાલી",
@@ -109,6 +116,12 @@ window.THARAV_TEMPLATES_BY_MEETING = {
 
   
   samanya: [
+    {
+      id: "samanya-00-blank",
+      label: "ખાલી ઠરાવ (પોતાની રીતે લખવા માટે)",
+      subject: "",
+      body: ""
+    },
     {
       id: "samanya-01-minutes",
       label: "ગત સામાન્ય સભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત",
