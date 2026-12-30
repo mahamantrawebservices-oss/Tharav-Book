@@ -16,6 +16,39 @@ async function ensureAuth() {
   return auth.currentUser;
 }
 
+
+async function loadMaintenanceBanner() {
+  const banner = document.getElementById("maintenanceTopBanner");
+  const textEl = document.getElementById("maintenanceTopText");
+  if (!banner) return;
+
+  try {
+    await ensureAuth();
+    const snap = await getDoc(doc(db, "config", "maintenance"));
+    if (!snap.exists()) {
+      banner.classList.add("hidden");
+      return;
+    }
+    const data = snap.data();
+    if (data.enabled) {
+      if (textEl) {
+        textEl.textContent =
+          data.message || "સિસ્ટમ હાલ મેન્ટેનન્સમાં છે, કૃપા કરીને હાલ લોગિન ન કરવા વિનંતી છે.";
+      }
+      banner.classList.remove("hidden");
+    } else {
+      banner.classList.add("hidden");
+    }
+  } catch (err) {
+    console.warn("Maintenance banner check failed:", err);
+  }
+}
+
+loadMaintenanceBanner();
+
+
+
+
 const msgEl = document.getElementById("authMessage");
 function showMsg(text, isError = false, isRegSuccess = false) {
   if (!msgEl) return;
@@ -201,6 +234,15 @@ document.getElementById("forgotForm")?.addEventListener("submit", async (e) => {
 
   try {
     await ensureAuth();
+    const pSnap = await getDoc(doc(db, "panchayats", lgdCode));
+    if (!pSnap.exists()) {
+      return showMsg("આ LGD કોડ માટે કોઈ રજીસ્ટર્ડ ગ્રામ પંચાયત મળેલ નથી.", true);
+    }
+    const pData = pSnap.data();
+    if (pData.status !== "active") {
+      return showMsg("માત્ર એપ્રોવ્ડ (Active) ગ્રામ પંચાયત જ ફોરગેટ પાસકી રિક્વેસ્ટ મોકલી શકે છે.", true);
+    }
+
     await addDoc(collection(db, "requests"), {
       lgdCode,
       email,
