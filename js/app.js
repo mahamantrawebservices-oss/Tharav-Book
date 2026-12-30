@@ -266,6 +266,16 @@ function buildPreambleText(m) {
   return `આથી આજ રોજ તારીખ ${m?.date || ""}, વાર ${m?.day || ""} અને સમય ${m?.time || ""} ના રોજ ${m?.chairRole || ""} ${m?.chairName || ""} ના અધ્યક્ષસ્થાને ${sabhaLabel()} યોજાય, જેમાં કોરમ થવાથી સભાની કાર્યવાહી શરૂ કરવામાં આવી.${buildAttendanceSummaryText(m?.attendance)}`;
 }
 
+function buildProposalSeconderLineHtml(t) {
+  const proposer = (t?.proposer || "").trim();
+  const seconder = (t?.seconder || "").trim();
+  const parts = [];
+  if (proposer) parts.push(`<strong>દરખાસ્ત મૂકનાર:</strong> ${escapeHtml(proposer)}`);
+  if (seconder) parts.push(`<strong>ટેકો આપનાર:</strong> ${escapeHtml(seconder)}`);
+  if (!parts.length) return "";
+  return `<div style="font-size:13px;color:#1f2937;margin:8px 0 4px;">${parts.join(" &nbsp;|&nbsp; ")}</div>`;
+}
+
 // ---------- Voters pool & Approval quote ----------
 function getVoterPool() {
   const pool = [];
@@ -292,17 +302,13 @@ function formatApprovalQuote(t) {
   return `"ઠરાવ બહુમતીથી મંજૂર" (<span class="vote-for">▲ તરફેણ: ${Number(t.votesFor || 0)}</span> | <span class="vote-against">▼ વિરુદ્ધ: ${Number(t.votesAgainst || 0)}</span>)`;
 }
 
-function buildProposalAndVotingHtml(t, isEditing) {
-  const proposer = t.proposer || "";
-  const seconder = t.seconder || "";
+function buildMajorityControlsHtml(t, approvalType) {
+  if (approvalType !== "majority") return "";
 
-  if (!isEditing) {
+  if (currentSabha !== "samanyasabha") {
     return `
-      <div style="font-size:13px;color:#1f2937;margin:8px 0 4px;">
-        <strong>દરખાસ્ત મૂકનાર:</strong> ${escapeHtml(proposer || "—")} &nbsp;|&nbsp;
-        <strong>ટેકો આપનાર:</strong> ${escapeHtml(seconder || "—")}
-      </div>
-      <div class="approval-quote">${formatApprovalQuote(t)}</div>
+      <label style="margin:0;">તરફેણમાં: <input type="number" min="0" data-edit-for="${escapeAttr(t.id)}" value="${Number(t.votesFor || 0)}" style="width:95px;display:inline-block;" /></label>
+      <label style="margin:0;">વિરોધમાં: <input type="number" min="0" data-edit-against="${escapeAttr(t.id)}" value="${Number(t.votesAgainst || 0)}" style="width:95px;display:inline-block;" /></label>
     `;
   }
 
@@ -310,52 +316,67 @@ function buildProposalAndVotingHtml(t, isEditing) {
   const forSet = new Set(t.votesForNames || []);
   const againstSet = new Set(t.votesAgainstNames || []);
 
-  const samanyaVoterPicker = voters.length
-    ? `
-      <div class="attendance-box" style="margin-top:8px;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-          <div>
-            <strong class="vote-for">તરફેણમાં (નામ પસંદ કરો)</strong>
-            ${voters.map((name) => `
-              <label class="checkbox-row" style="margin:4px 0;">
-                <input type="checkbox" data-vote-for="${escapeAttr(t.id)}" value="${escapeAttr(name)}" ${forSet.has(name) ? "checked" : ""} />
-                <span>${escapeHtml(name)}</span>
-              </label>`).join("")}
-          </div>
-          <div>
-            <strong class="vote-against">વિરોધમાં (નામ પસંદ કરો)</strong>
-            ${voters.map((name) => `
-              <label class="checkbox-row" style="margin:4px 0;">
-                <input type="checkbox" data-vote-against="${escapeAttr(t.id)}" value="${escapeAttr(name)}" ${againstSet.has(name) ? "checked" : ""} />
-                <span>${escapeHtml(name)}</span>
-              </label>`).join("")}
-          </div>
+  if (!voters.length) {
+    return `<div class="alert alert-info" style="margin-top:8px;width:100%;">પહેલા ઉપર <strong>"સભ્યો યાદી"</strong> બટનમાંથી સરપંચશ્રી અને સભ્યોના નામ ઉમેરો.</div>`;
+  }
+
+  return `
+    <div class="attendance-box" style="margin-top:8px;width:100%;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div>
+          <strong class="vote-for">તરફેણમાં (નામ પસંદ કરો)</strong>
+          ${voters.map((name) => `
+            <label class="checkbox-row" style="margin:4px 0;">
+              <input type="checkbox" data-vote-for="${escapeAttr(t.id)}" value="${escapeAttr(name)}" ${forSet.has(name) ? "checked" : ""} />
+              <span>${escapeHtml(name)}</span>
+            </label>`).join("")}
         </div>
-      </div>`
-    : `<div class="alert alert-info" style="margin-top:8px;">પહેલા ઉપર <strong>"સભ્યો યાદી"</strong> બટનમાંથી સરપંચશ્રી અને સભ્યોના નામ ઉમેરો.</div>`;
+        <div>
+          <strong class="vote-against">વિરોધમાં (નામ પસંદ કરો)</strong>
+          ${voters.map((name) => `
+            <label class="checkbox-row" style="margin:4px 0;">
+              <input type="checkbox" data-vote-against="${escapeAttr(t.id)}" value="${escapeAttr(name)}" ${againstSet.has(name) ? "checked" : ""} />
+              <span>${escapeHtml(name)}</span>
+            </label>`).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function buildProposalAndVotingHtml(t, isEditing) {
+  const proposer = t.proposer || "";
+  const seconder = t.seconder || "";
+
+  if (!isEditing) {
+    return `
+      ${buildProposalSeconderLineHtml(t)}
+      <div class="approval-quote">${formatApprovalQuote(t)}</div>
+    `;
+  }
+
+  const approvalType = t.approvalType || "unanimous";
 
   return `
     <div class="grid-2" style="margin-top:10px;">
       <div class="form-group" style="margin:0;">
         <label>દરખાસ્ત મૂકનારનું નામ</label>
-        <input type="text" data-edit-proposer="${escapeAttr(t.id)}" value="${escapeAttr(proposer)}" placeholder="નામ લખો" />
+        <input type="text" data-edit-proposer="${escapeAttr(t.id)}" value="${escapeAttr(proposer)}" />
       </div>
       <div class="form-group" style="margin:0;">
         <label>ટેકો આપનારનું નામ</label>
-        <input type="text" data-edit-seconder="${escapeAttr(t.id)}" value="${escapeAttr(seconder)}" placeholder="નામ લખો" />
+        <input type="text" data-edit-seconder="${escapeAttr(t.id)}" value="${escapeAttr(seconder)}" />
       </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;">
       <select data-edit-approval="${escapeAttr(t.id)}" style="width:auto;">
-        <option value="unanimous" ${t.approvalType === "unanimous" ? "selected" : ""}>સર્વાનુમતે મંજૂર</option>
-        <option value="majority" ${t.approvalType === "majority" ? "selected" : ""}>બહુમતીથી મંજૂર</option>
+        <option value="unanimous" ${approvalType === "unanimous" ? "selected" : ""}>સર્વાનુમતે મંજૂર</option>
+        <option value="majority" ${approvalType === "majority" ? "selected" : ""}>બહુમતીથી મંજૂર</option>
       </select>
-      ${currentSabha === "gramsabha" ? `
-        <label style="margin:0;">તરફેણમાં: <input type="number" min="0" data-edit-for="${escapeAttr(t.id)}" value="${Number(t.votesFor || 0)}" style="width:95px;display:inline-block;" /></label>
-        <label style="margin:0;">વિરોધમાં: <input type="number" min="0" data-edit-against="${escapeAttr(t.id)}" value="${Number(t.votesAgainst || 0)}" style="width:95px;display:inline-block;" /></label>
-      ` : ""}
+      <div data-majority-box="${escapeAttr(t.id)}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;width:100%;">
+        ${buildMajorityControlsHtml(t, approvalType)}
+      </div>
     </div>
-    ${currentSabha === "samanyasabha" ? samanyaVoterPicker : ""}
   `;
 }
 
@@ -836,18 +857,42 @@ function bindTharavEvents(isOpen) {
   tharavList.querySelectorAll("[data-cancel-closed]").forEach((b) => b.addEventListener("click", () => { document.getElementById("cancelTargetNo").value = b.dataset.cancelClosed; openModal("cancelTharavModal"); }));
   tharavList.querySelectorAll("[data-copy-single]").forEach((b) => b.addEventListener("click", () => openCopyModalFor(currentYear, currentMeetingId, b.dataset.copySingle)));
 
-  // Prevent same member from being ticked in both "For" and "Against"
-  tharavList.querySelectorAll("[data-vote-for]").forEach((cb) => {
+  // Toggle majority voter/count UI immediately when approvalType changes
+  tharavList.querySelectorAll("[data-edit-approval]").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      const tId = sel.dataset.editApproval;
+      const t = tharavs.find((x) => x.id === tId);
+      const box = tharavList.querySelector(`[data-majority-box="${CSS.escape(tId)}"]`);
+      if (!t || !box) return;
+      t.approvalType = sel.value;
+      if (sel.value !== "majority") {
+        t.votesFor = 0;
+        t.votesAgainst = 0;
+        t.votesForNames = [];
+        t.votesAgainstNames = [];
+      }
+      box.innerHTML = buildMajorityControlsHtml(t, sel.value);
+      bindVoteMutualExclusion(tId);
+    });
+  });
+
+  tharavList.querySelectorAll("[data-edit-approval]").forEach((sel) => {
+    bindVoteMutualExclusion(sel.dataset.editApproval);
+  });
+}
+
+function bindVoteMutualExclusion(tId) {
+  tharavList.querySelectorAll(`[data-vote-for="${CSS.escape(tId)}"]`).forEach((cb) => {
     cb.addEventListener("change", () => {
       if (!cb.checked) return;
-      const opp = tharavList.querySelector(`[data-vote-against="${CSS.escape(cb.dataset.voteFor)}"][value="${CSS.escape(cb.value)}"]`);
+      const opp = tharavList.querySelector(`[data-vote-against="${CSS.escape(tId)}"][value="${CSS.escape(cb.value)}"]`);
       if (opp) opp.checked = false;
     });
   });
-  tharavList.querySelectorAll("[data-vote-against]").forEach((cb) => {
+  tharavList.querySelectorAll(`[data-vote-against="${CSS.escape(tId)}"]`).forEach((cb) => {
     cb.addEventListener("change", () => {
       if (!cb.checked) return;
-      const opp = tharavList.querySelector(`[data-vote-for="${CSS.escape(cb.dataset.voteAgainst)}"][value="${CSS.escape(cb.value)}"]`);
+      const opp = tharavList.querySelector(`[data-vote-for="${CSS.escape(tId)}"][value="${CSS.escape(cb.value)}"]`);
       if (opp) opp.checked = false;
     });
   });
@@ -868,10 +913,16 @@ function collectEditsIntoState() {
     const ap = document.querySelector(`[data-edit-approval="${CSS.escape(t.id)}"]`);
     if (ap) t.approvalType = ap.value;
 
-    if (currentSabha === "samanyasabha") {
-      const forNames = [...document.querySelectorAll(`[data-vote-for="${CSS.escape(t.id)}"]:checked`)].map((el) => el.value);
-      const againstNames = [...document.querySelectorAll(`[data-vote-against="${CSS.escape(t.id)}"]:checked`)].map((el) => el.value);
-      if (document.querySelector(`[data-vote-for="${CSS.escape(t.id)}"]`)) {
+    if (t.approvalType !== "majority") {
+      t.votesFor = 0;
+      t.votesAgainst = 0;
+      t.votesForNames = [];
+      t.votesAgainstNames = [];
+    } else if (currentSabha === "samanyasabha") {
+      const forBox = document.querySelector(`[data-vote-for="${CSS.escape(t.id)}"]`);
+      if (forBox) {
+        const forNames = [...document.querySelectorAll(`[data-vote-for="${CSS.escape(t.id)}"]:checked`)].map((el) => el.value);
+        const againstNames = [...document.querySelectorAll(`[data-vote-against="${CSS.escape(t.id)}"]:checked`)].map((el) => el.value);
         t.votesForNames = forNames;
         t.votesAgainstNames = againstNames;
         t.votesFor = forNames.length;
@@ -882,6 +933,8 @@ function collectEditsIntoState() {
       const ag = document.querySelector(`[data-edit-against="${CSS.escape(t.id)}"]`);
       if (fo) t.votesFor = Number(fo.value || 0);
       if (ag) t.votesAgainst = Number(ag.value || 0);
+      t.votesForNames = [];
+      t.votesAgainstNames = [];
     }
 
     if (t.type === "expense" && Array.isArray(t.expenses)) {
@@ -1081,10 +1134,7 @@ async function renderCopyPreview() {
     <p style="font-size:13px;">${escapeHtml(buildPreambleText(m))}</p>
     <p><strong>મુદ્દા નં. ${escapeHtml(found.muddoNo)}:</strong> ${escapeHtml(found.muddoTitle)}</p>
     <div><strong>ઠરાવ નં. ${escapeHtml(found.tharavNo)}:</strong> ${renderRichOrPlainHtml(found.detail)}</div>
-    <p style="font-size:13px;">
-      <strong>દરખાસ્ત મૂકનાર:</strong> ${escapeHtml(found.proposer || "—")} &nbsp;|&nbsp;
-      <strong>ટેકો આપનાર:</strong> ${escapeHtml(found.seconder || "—")}
-    </p>
+    ${buildProposalSeconderLineHtml(found)}
     ${buildExpensesTableHtml(found, false)}
     <div class="approval-quote">${formatApprovalQuote(found)}</div>
     ${buildCancelledStampHtml(found)}
