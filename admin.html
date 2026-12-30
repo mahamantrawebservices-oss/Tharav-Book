@@ -98,6 +98,37 @@
 
     <div id="adminToast" class="alert alert-info hidden"></div>
 
+<section class="panel" style="background:#fffbeb;border-color:#f59e0b;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;">સિસ્ટમ મેન્ટેનન્સ મેસેજ (Login Page Top Banner)</h3>
+          <small style="color:#92400e;">લોગિન સિસ્ટમ બંધ રહેશે નહીં; માત્ર લોગિન પેજ પર સૌથી ઉપર ચેતવણી દેખાશે.</small>
+        </div>
+        <span id="maintStatusBadge" class="pill pill-pending">OFF</span>
+      </div>
+
+      <div class="form-group" style="margin-bottom:10px;">
+        <label for="maintMessageInput">મેન્ટેનન્સ મેસેજ</label>
+        <input
+          type="text"
+          id="maintMessageInput"
+          value="સિસ્ટમ હાલ મેન્ટેનન્સમાં છે, કૃપા કરીને હાલ લોગિન ન કરવા વિનંતી છે."
+        />
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" id="maintEnabledCheck" />
+          મેન્ટેનન્સ મેસેજ ચાલુ રાખો
+        </label>
+        <button type="button" id="btnSaveMaintenance" class="btn-warning">મેસેજ સેવ કરો</button>
+      </div>
+    </section>
+
+
+
+
+    
     <!-- Filter & Counts -->
     <section class="panel">
       <div class="filter-grid">
