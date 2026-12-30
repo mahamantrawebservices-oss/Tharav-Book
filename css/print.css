@@ -1,12 +1,17 @@
 @page {
   size: A4 portrait;
-  margin: 14mm;
+  margin: 14mm 14mm 18mm 14mm;
   @top-left { content: none; }
   @top-right { content: none; }
   @bottom-left { content: none; }
+  @bottom-center {
+    content: "પૃષ્ઠ " counter(page) " / " counter(pages);
+    font-family: "Noto Sans Gujarati", "Shruti", sans-serif;
+    font-size: 10pt;
+    color: #000;
+  }
   @bottom-right { content: none; }
 }
-
 
 .tharav-box p,
 .tharav-box div,
@@ -38,13 +43,6 @@
   break-inside: avoid;
   page-break-inside: avoid;
 }
-
-
-
-
-
-
-
 
 .print-gp-header {
   text-align: center;
@@ -135,6 +133,7 @@
     color: #000 !important;
     font-size: 12pt;
     line-height: 1.5;
+    counter-reset: page;
   }
 
   .no-print,
@@ -178,19 +177,36 @@
     font-weight: 500;
   }
 
-  .tharav-box {
-    border: 1.5px solid #000 !important;
-    border-radius: 4px !important;
-    padding: 12px 14px !important;
-    margin-bottom: 12px !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
+  /* Continuous flow without boxes or forced page breaks */
+  .tharav-box,
+  .tharav-box.sub-tharav,
+  .tharav-box.cancelled-overlay {
+    border: none !important;
+    border-bottom: 1px dashed #9ca3af !important;
+    border-radius: 0 !important;
+    padding: 6px 0 12px 0 !important;
+    margin: 0 0 12px 0 !important;
+    background: transparent !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
     box-shadow: none !important;
   }
 
+  .tharav-box:last-child {
+    border-bottom: none !important;
+  }
+
   .tharav-box.sub-tharav {
-    margin-left: 20px !important;
-    border-left: 4px solid #000 !important;
+    margin-left: 18px !important;
+    padding-left: 10px !important;
+    border-left: 2px solid #000 !important;
+  }
+
+  .tharav-header {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
   .expense-table {
