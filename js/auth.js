@@ -23,9 +23,9 @@ function showMsg(text, isError = false, isRegSuccess = false) {
 
   if (isRegSuccess) {
     msgEl.className = "alert";
-    msgEl.style.setProperty("background-color", "#facc15", "important");
-    msgEl.style.setProperty("color", "#111827", "important");
-    msgEl.style.setProperty("border", "1px solid #eab308", "important");
+    msgEl.style.setProperty("background-color", "#ef4444", "important");
+    msgEl.style.setProperty("color", "#ffffff", "important");
+    msgEl.style.setProperty("border", "1px solid #dc2626", "important");
     msgEl.style.setProperty("font-weight", "700", "important");
   } else {
     msgEl.style.removeProperty("background-color");
@@ -37,7 +37,6 @@ function showMsg(text, isError = false, isRegSuccess = false) {
 
   msgEl.classList.remove("hidden");
 }
-
 // 0. Tabs switching (Login / Register / Forgot)
 const tabButtons = document.querySelectorAll(".tab-btn[data-tab]");
 const formsByTab = {
