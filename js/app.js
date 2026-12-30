@@ -455,7 +455,7 @@ function buildDefaultTharavs(sabhaType) {
   const base = [{
     id: "1", muddoNo: "1", tharavNo: "1", parentId: null, type: "normal", isDefault: true,
     muddoTitle: "ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવા બાબત",
-    detail: `આથી આજ રોજ મળેલ ${sabhaType === "gramsabha" ? "ગ્રામસભા" : "સામાન્ય સભા"}માં ગત સભાની કાર્યવાહીનોંધ વંચાણે લેવામાં આવી અને બહાલી આપવામાં આવે છે.`,
+    detail: `આથી આજ રોજ મળેલ ${sabhaType === "gramsabha" ? "ગ્રામસભા" : "સામાન્ય સભા"}માં ગત સભાની કાર્યવાહી નોંધ વિગતે વંચાણે લેવામાં આવી જેમાં કોઈ પ્રશ્ન કે વાંધા-વિરોધ ના હોય આજની સભામાં ગત સભાની કાર્યવાહી નોંધને બહાલી આપવામાં આવે છે.`,
     proposer: "", seconder: "",
     approvalType: "unanimous", votesFor: 0, votesAgainst: 0, votesForNames: [], votesAgainstNames: [],
     cancelled: null, expenses: []
@@ -464,8 +464,8 @@ function buildDefaultTharavs(sabhaType) {
   return base.concat([{
     id: "2", muddoNo: "2", tharavNo: "2", parentId: null, type: "expense", isDefault: true,
     muddoTitle: "થયેલ ખર્ચો મંજૂર કરવા બાબત",
-    detail: "આથી ગત સામાન્ય સભાથી આજની સામાન્ય સભા સુધી થયેલ ખર્ચો નીચે મુજબ મંજૂર કરવામાં આવે છે.",
-    footerNote: "ઉપરોક્ત તમામ ખર્ચો વિગતવાર ચર્ચા વિચારણા અને અંતે મંજૂર કરવામાં આવે છે.",
+    detail: "આથી ગત સામાન્ય સભાથી લઈને આજની સામાન્ય સભા સુધી થયેલ નીચે મુજબના ખર્ચો વિગતવાર વંચાણે લેવામાં આવ્યા, જેમાં થયેલ ખર્ચો વ્યાજબી અને યોગ્ય હોય આજની સભામાં થયેલ ખર્ચો ચૂકવાણા માટે મંજૂર કરવામાં આવે છે.",
+    footerNote: "ઉપરોક્ત તમામ ખર્ચો વિગતવાર ચર્ચા વિચારણાને અંતે મંજૂર કરવામાં આવે છે.",
     proposer: "", seconder: "",
     approvalType: "unanimous", votesFor: 0, votesAgainst: 0, votesForNames: [], votesAgainstNames: [],
     cancelled: null,
