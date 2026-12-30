@@ -398,9 +398,10 @@
         <strong id="gpTitle">ઠરાવ બુક</strong>
         <div id="gpMeta" style="font-size:12px;color:#cbd5e1;"></div>
       </div>
-      <div class="sabha-tabs">
+     <div class="sabha-tabs">
         <button type="button" id="tabGramsabha" class="btn sabha-tab active">ગ્રામસભા</button>
         <button type="button" id="tabSamanyasabha" class="btn sabha-tab">સામાન્ય સભા</button>
+        <button type="button" id="btnOpenMembersModal" class="btn sabha-tab">કમિટી/સભ્યો યાદી</button>
       </div>
     </div>
     <div class="topbar-right">
@@ -687,6 +688,36 @@
   </div>
 </div>
 
+
+
+<!-- Members & Sarpanch Master Modal -->
+  <div id="membersModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <h3 style="margin-top:0;">સરપંચશ્રી અને સભ્યોની યાદી (સામાન્ય સભા વોટિંગ માટે)</h3>
+      <div class="form-group">
+        <label for="sarpanchNameInput">સરપંચશ્રીનું નામ</label>
+        <input type="text" id="sarpanchNameInput" placeholder="દા.ત. મેલાભાઈ પુંજાભાઈ વાઘેલા" />
+      </div>
+      <div class="form-group">
+        <label for="memberNewInput">નવા સભ્યનું નામ ઉમેરો</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="memberNewInput" placeholder="સભ્યનું પૂરું નામ" />
+          <button type="button" id="btnAddMemberItem" class="btn-primary">+ ઉમેરો</button>
+        </div>
+      </div>
+      <div id="membersListContainer" class="attendance-box" style="max-height:240px;overflow-y:auto;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn-secondary" data-close="membersModal">બંધ કરો</button>
+        <button type="button" id="btnSaveMembersList" class="btn-success">યાદી સેવ કરો</button>
+      </div>
+    </div>
+  </div>
+
+
+
+
+
+  
   <script src="js/tharav-templates.js"></script>
   <script type="module" src="js/app.js"></script>
   
