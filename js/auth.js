@@ -16,7 +16,6 @@ async function ensureAuth() {
   return auth.currentUser;
 }
 
-
 async function loadMaintenanceBanner() {
   const banner = document.getElementById("maintenanceTopBanner");
   const textEl = document.getElementById("maintenanceTopText");
@@ -46,9 +45,6 @@ async function loadMaintenanceBanner() {
 
 loadMaintenanceBanner();
 
-
-
-
 const msgEl = document.getElementById("authMessage");
 function showMsg(text, isError = false, isRegSuccess = false) {
   if (!msgEl) return;
@@ -70,6 +66,49 @@ function showMsg(text, isError = false, isRegSuccess = false) {
 
   msgEl.classList.remove("hidden");
 }
+
+// Center Round + Big Tick Animation for Registration Success
+let regSuccessTimer = null;
+function showRegistrationSuccessAnimation(options = {}) {
+  const {
+    title = "રજીસ્ટ્રેશન રિક્વેસ્ટ મોકલાઈ ગઈ છે",
+    subtitle = "24 કલાકમાં પાસકી મળશે. મંજૂરી મળ્યા બાદ તમે લોગિન કરી શકશો.",
+    autoCloseMs = 3500,
+    onDone = null
+  } = options;
+
+  const overlay = document.getElementById("regSuccessOverlay");
+  const okBtn = document.getElementById("btnRegSuccessOk");
+  if (!overlay) {
+    showMsg(`${title} ${subtitle}`, false, true);
+    if (typeof onDone === "function") onDone();
+    return;
+  }
+
+  const titleEl = overlay.querySelector(".reg-success-title");
+  const subEl = overlay.querySelector(".reg-success-sub");
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = subtitle;
+
+  overlay.classList.remove("hidden", "is-active");
+  void overlay.offsetWidth;
+  overlay.classList.add("is-active");
+
+  clearTimeout(regSuccessTimer);
+
+  const closeOverlay = () => {
+    clearTimeout(regSuccessTimer);
+    overlay.classList.remove("is-active");
+    overlay.classList.add("hidden");
+    if (typeof onDone === "function") onDone();
+  };
+
+  if (okBtn) okBtn.onclick = closeOverlay;
+  if (autoCloseMs > 0) {
+    regSuccessTimer = setTimeout(closeOverlay, autoCloseMs);
+  }
+}
+
 // 0. Tabs switching (Login / Register / Forgot)
 const tabButtons = document.querySelectorAll(".tab-btn[data-tab]");
 const formsByTab = {
@@ -120,7 +159,7 @@ document.getElementById("btnConfirmTxnToForm")?.addEventListener("click", () => 
   msgEl?.classList.add("hidden");
 });
 
-// District -> Taluka helper (જો locations.js એ પોતે populate ન કર્યું હોય તો)
+// District -> Taluka helper
 const distSel = document.getElementById("regDistrict");
 const talSel = document.getElementById("regTaluka");
 const locData = window.GUJARAT_LOCATIONS || window.LOCATIONS || null;
@@ -211,15 +250,18 @@ document.getElementById("registerForm")?.addEventListener("submit", async (e) =>
       paymentSubmittedAt: serverTimestamp(),
       createdAt: serverTimestamp()
     });
-    showMsg(
-      "રજીસ્ટ્રેશન રિક્વેસ્ટ સફળતાપૂર્વક મોકલાઈ ગઈ છે. 24 કલાકમાં પાસકી મળશે.",
-      false,
-      true
-    );
-    
+
+    msgEl?.classList.add("hidden");
     e.target.reset();
     if (regFields) regFields.disabled = true;
     if (regPaymentStatus) regPaymentStatus.textContent = "પહેલા ₹800 પેમેન્ટ અને Transaction ID દાખલ કરો.";
+
+    showRegistrationSuccessAnimation({
+      title: "રજીસ્ટ્રેશન રિક્વેસ્ટ મોકલાઈ ગઈ છે",
+      subtitle: "24 કલાકમાં પાસકી મળશે.",
+      autoCloseMs: 3500,
+      onDone: () => switchAuthTab("login")
+    });
   } catch (err) {
     console.error("Register error:", err);
     showMsg("રજીસ્ટ્રેશનમાં ભૂલ આવી: " + (err.message || "permission-denied"), true);
