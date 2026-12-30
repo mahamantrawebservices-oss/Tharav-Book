@@ -280,6 +280,7 @@ async function loadAdminData() {
     allPanchayats = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     allRequests = rSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     populateAdminDistricts();
+    await loadMaintenanceConfig();
     renderFilteredTables();
   } catch (err) {
     showToast("ડેટા લોડ કરવામાં ભૂલ: " + (err.message || "permission-denied"), "error");
@@ -544,3 +545,57 @@ document.getElementById("btnConfirmAction").addEventListener("click", async () =
 function esc(s = "") {
   return String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
+
+
+
+
+// Maintenance config (config/maintenance)
+const maintRef = doc(db, "config", "maintenance");
+const maintEnabledCheck = document.getElementById("maintEnabledCheck");
+const maintMessageInput = document.getElementById("maintMessageInput");
+const maintStatusBadge = document.getElementById("maintStatusBadge");
+const btnSaveMaintenance = document.getElementById("btnSaveMaintenance");
+
+function updateMaintBadge(enabled) {
+  if (!maintStatusBadge) return;
+  maintStatusBadge.textContent = enabled ? "ON (Active)" : "OFF";
+  maintStatusBadge.className = `pill ${enabled ? "pill-disabled" : "pill-active"}`;
+}
+
+async function loadMaintenanceConfig() {
+  try {
+    const snap = await getDoc(maintRef);
+    if (!snap.exists()) return;
+    const data = snap.data();
+    const enabled = Boolean(data.enabled);
+    if (maintEnabledCheck) maintEnabledCheck.checked = enabled;
+    if (maintMessageInput && data.message) maintMessageInput.value = data.message;
+    updateMaintBadge(enabled);
+  } catch (err) {
+    console.warn("Maintenance config load error:", err);
+  }
+}
+
+btnSaveMaintenance?.addEventListener("click", async () => {
+  if (!currentAdminUser || !isAdminVerified) return;
+  const enabled = Boolean(maintEnabledCheck?.checked);
+  const message = (maintMessageInput?.value || "").trim() ||
+    "સિસ્ટમ હાલ મેન્ટેનન્સમાં છે, કૃપા કરીને હાલ લોગિન ન કરવા વિનંતી છે.";
+
+  try {
+    await setDoc(
+      maintRef,
+      {
+        enabled,
+        message,
+        updatedAt: serverTimestamp(),
+        updatedBy: currentAdminUser.email || currentAdminUser.uid
+      },
+      { merge: true }
+    );
+    updateMaintBadge(enabled);
+    showToast(enabled ? "મેન્ટેનન્સ મેસેજ ચાલુ થઈ ગયો." : "મેન્ટેનન્સ મેસેજ બંધ થઈ ગયો.");
+  } catch (err) {
+    showToast("મેન્ટેનન્સ સેવ કરવામાં ભૂલ: " + (err.message || "permission-denied"), "error");
+  }
+});
