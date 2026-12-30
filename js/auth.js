@@ -45,12 +45,13 @@ const formsByTab = {
   register: document.getElementById("registerForm"),
   forgot: document.getElementById("forgotForm")
 };
-
+const postRegBox = document.getElementById("postRegHighlightBox");
 function switchAuthTab(tabName) {
   tabButtons.forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === tabName));
   Object.entries(formsByTab).forEach(([key, form]) => {
     form?.classList.toggle("hidden", key !== tabName);
   });
+  postRegBox?.classList.toggle("hidden", tabName !== "register");
   msgEl?.classList.add("hidden");
 }
 
